@@ -3,7 +3,7 @@ import { LoginForm } from "@/components/login-form";
 import { Button } from "@/components/ui/button";
 
 type LoginPageProps = {
-  onLogin: (email: string) => void;
+  onLogin: (email: string, isAdmin?: boolean) => void;
   onBack?: () => void;
 };
 

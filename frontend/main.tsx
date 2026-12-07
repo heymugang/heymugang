@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Search } from "lucide-react";
+import { AdminPage } from "./AdminPage";
 import { api } from "./api";
 import { Chat } from "./Chat";
 import { LoginPage } from "./LoginForm";
@@ -9,23 +10,39 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import "./style.css";
 
-type Page = "home" | "login";
+type Page = "home" | "login" | "chat" | "admin";
+
+type AuthUser = {
+  email: string;
+  isAdmin: boolean;
+};
 
 function getInitialPage(): Page {
-  return window.location.pathname === "/login" ? "login" : "home";
+  const path = window.location.pathname;
+  if (path === "/login") return "login";
+  if (path === "/admin") return "admin";
+  if (path === "/chat") return "chat";
+  return "home";
+}
+
+function pageToPath(page: Page): string {
+  if (page === "home") return "/";
+  return `/${page}`;
 }
 
 function App() {
-  const [email, setEmail] = useState<string | null | undefined>(undefined);
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const [page, setPage] = useState<Page>(getInitialPage);
   const [query, setQuery] = useState("");
   const [showIntro, setShowIntro] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    api<{ email: string }>("/me").then(
-      (user) => setEmail(user.email),
-      () => setEmail(null)
+    api<{ email: string; is_admin?: boolean }>("/me").then(
+      (me) => setUser({ email: me.email, isAdmin: Boolean(me.is_admin) }),
+      () => setUser(null)
     );
+    api("/visit", {}).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -36,29 +53,56 @@ function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  function navigate(nextPage: Page) {
-    const nextPath = nextPage === "login" ? "/login" : "/";
+  const navigate = useCallback((nextPage: Page, replace = false) => {
+    const nextPath = pageToPath(nextPage);
     if (window.location.pathname !== nextPath) {
-      window.history.pushState(null, "", nextPath);
+      if (replace) {
+        window.history.replaceState(null, "", nextPath);
+      } else {
+        window.history.pushState(null, "", nextPath);
+      }
     }
     setPage(nextPage);
-  }
+  }, []);
 
-  function handleLoginSuccess(loggedInEmail: string) {
-    if (window.location.pathname !== "/") {
-      window.history.replaceState(null, "", "/");
+  const handleLoginSuccess = useCallback(
+    (loggedInEmail: string, isAdmin = false) => {
+      setUser({ email: loggedInEmail, isAdmin });
+      navigate(isAdmin ? "admin" : "chat", true);
+    },
+    [navigate]
+  );
+
+  const handleUnauthorized = useCallback(() => {
+    setUser(null);
+    navigate("login", true);
+  }, [navigate]);
+
+  const handleLogoutToHome = useCallback(() => {
+    setUser(null);
+    navigate("home", true);
+  }, [navigate]);
+
+  async function handleHomeLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await api("/logout", {});
+      handleLogoutToHome();
+    } catch {
+      // 로그아웃 요청 실패 시 현재 상태 유지
+    } finally {
+      setLoggingOut(false);
     }
-    setPage("home");
-    setEmail(loggedInEmail);
   }
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!query.trim()) return;
-    navigate("login");
+    navigate(user ? "chat" : "login");
   }
 
-  if (email === undefined) {
+  if (user === undefined) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-background p-6">
         <p role="status" className="text-sm text-muted-foreground">
@@ -68,25 +112,79 @@ function App() {
     );
   }
 
-  if (email) {
-    return (
-      <Chat
-        email={email}
-        onLogout={() => {
-          setEmail(null);
-          navigate("home");
-        }}
-      />
-    );
-  }
-
   if (page === "login") {
+    if (user) {
+      if (user.isAdmin) {
+        return (
+          <AdminPage
+            email={user.email}
+            onHome={() => navigate("home")}
+            onLogout={handleLogoutToHome}
+            onUnauthorized={handleUnauthorized}
+          />
+        );
+      }
+      return <Chat email={user.email} onLogout={handleLogoutToHome} />;
+    }
     return (
       <LoginPage
         onLogin={handleLoginSuccess}
         onBack={() => navigate("home")}
       />
     );
+  }
+
+  if (page === "admin") {
+    if (!user) {
+      return (
+        <LoginPage
+          onLogin={handleLoginSuccess}
+          onBack={() => navigate("home")}
+        />
+      );
+    }
+    if (!user.isAdmin) {
+      return (
+        <div className="flex min-h-svh flex-col items-center justify-center bg-background p-6 text-center">
+          <h1 className="text-xl font-semibold">접근 권한이 없습니다</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            관리자 계정으로 로그인해야 관리자 페이지에 접근할 수 있습니다.
+          </p>
+          <div className="mt-5 flex gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate("home")}
+            >
+              홈으로 이동
+            </Button>
+            <Button type="button" onClick={() => navigate("chat")}>
+              채팅으로 이동
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <AdminPage
+        email={user.email}
+        onHome={() => navigate("home")}
+        onLogout={handleLogoutToHome}
+        onUnauthorized={handleUnauthorized}
+      />
+    );
+  }
+
+  if (page === "chat") {
+    if (!user) {
+      return (
+        <LoginPage
+          onLogin={handleLoginSuccess}
+          onBack={() => navigate("home")}
+        />
+      );
+    }
+    return <Chat email={user.email} onLogout={handleLogoutToHome} />;
   }
 
   return (
@@ -99,13 +197,42 @@ function App() {
         >
           서비스 소개
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => navigate("login")}
-        >
-          login
-        </Button>
+        {user ? (
+          <>
+            {user.isAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("admin")}
+              >
+                관리자
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate("chat")}
+            >
+              채팅
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleHomeLogout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? "로그아웃 중…" : "로그아웃"}
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate("login")}
+          >
+            login
+          </Button>
+        )}
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center px-6 pb-24">

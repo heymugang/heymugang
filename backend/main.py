@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -9,11 +9,28 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-load_dotenv(Path(__file__).with_name(".env"))
+ENV_PATH = Path(__file__).with_name(".env")
+_env_mtime: float | None = None
+
+
+def refresh_env(*, force: bool = False):
+    global _env_mtime
+    try:
+        mtime = ENV_PATH.stat().st_mtime
+    except OSError:
+        return
+    if force or _env_mtime != mtime:
+        load_dotenv(ENV_PATH, override=True)
+        _env_mtime = mtime
+
+
+refresh_env(force=True)
 
 app = FastAPI()
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
 COOKIE = "naebiseo_access"
+VISIT_COOKIE = "naebiseo_visited"
+KST = timezone(timedelta(hours=9))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
@@ -89,6 +106,7 @@ def require_frontend(request: Request):
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):
+    refresh_env()
     url = os.getenv("SUPABASE_URL")
     key = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("SUPABASE_ANON_KEY")
     if not url or not key:
@@ -122,6 +140,57 @@ async def current_user(naebiseo_access: str | None = Cookie(default=None)):
     return result.json()
 
 
+def get_admin_emails() -> set[str]:
+    refresh_env()
+    raw = os.getenv("ADMIN_EMAILS", "")
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+
+def is_admin_user(user: dict) -> bool:
+    app_meta = user.get("app_metadata") or {}
+    if app_meta.get("role") == "admin":
+        return True
+    email = (user.get("email") or "").strip().lower()
+    return bool(email and email in get_admin_emails())
+
+
+async def require_admin(user=Depends(current_user)):
+    if not is_admin_user(user):
+        raise HTTPException(403, "관리자 권한이 필요합니다.")
+    return user
+
+
+def today_kst() -> str:
+    return datetime.now(KST).date().isoformat()
+
+
+async def supabase_admin_request(
+    method: str, path: str, *, json_body=None, params=None
+):
+    refresh_env()
+    url = os.getenv("SUPABASE_URL")
+    service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    if not url or not service_key:
+        raise HTTPException(
+            503, "백엔드의 SUPABASE_SERVICE_ROLE_KEY 환경 변수를 확인하세요."
+        )
+
+    headers = {"apikey": service_key}
+    if not service_key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {service_key}"
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            return await client.request(
+                method,
+                f"{url.rstrip('/')}/{path.lstrip('/')}",
+                headers=headers,
+                json=json_body,
+                params=params,
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(502, "Supabase 서버에 연결할 수 없습니다.") from error
+
+
 def set_session_cookie(response: Response, session: dict):
     response.set_cookie(
         COOKIE, session["access_token"], httponly=True, samesite="lax",
@@ -141,7 +210,8 @@ async def login(data: Credentials, response: Response):
         raise HTTPException(401, "이메일 또는 비밀번호를 확인하세요.")
     session = result.json()
     set_session_cookie(response, session)
-    return {"email": session["user"]["email"]}
+    user = session["user"]
+    return {"email": user["email"], "is_admin": is_admin_user(user)}
 
 
 @app.post("/signup", dependencies=[Depends(require_frontend)])
@@ -159,13 +229,98 @@ async def signup(data: Credentials, response: Response):
     if payload.get("access_token"):
         set_session_cookie(response, payload)
         user = payload.get("user") or {}
-        return {"email": user.get("email", data.email), "confirmed": True}
-    return {"email": data.email, "confirmed": False}
+        return {
+            "email": user.get("email", data.email),
+            "confirmed": True,
+            "is_admin": is_admin_user(user),
+        }
+    return {"email": data.email, "confirmed": False, "is_admin": False}
 
 
 @app.get("/me")
 async def me(user=Depends(current_user)):
-    return {"email": user["email"]}
+    return {"email": user["email"], "is_admin": is_admin_user(user)}
+
+
+@app.post("/visit", dependencies=[Depends(require_frontend)])
+async def record_visit(
+    response: Response, naebiseo_visited: str | None = Cookie(default=None)
+):
+    refresh_env()
+    today = today_kst()
+    if naebiseo_visited == today:
+        return {"ok": True, "counted": False}
+
+    if not os.getenv("SUPABASE_URL") or not os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+        return {"ok": True, "counted": False}
+
+    try:
+        result = await supabase_admin_request(
+            "POST",
+            "rest/v1/rpc/increment_daily_visit",
+            json_body={"target_date": today},
+        )
+    except HTTPException:
+        return {"ok": True, "counted": False}
+
+    if not result.is_success:
+        return {"ok": True, "counted": False}
+
+    response.set_cookie(
+        VISIT_COOKIE, today, httponly=True, samesite="lax", max_age=86400
+    )
+    return {"ok": True, "counted": True}
+
+
+@app.get("/admin/stats", dependencies=[Depends(require_frontend)])
+async def admin_stats(user=Depends(require_admin)):
+    today = today_kst()
+    visit_res = await supabase_admin_request(
+        "GET",
+        "rest/v1/daily_visits",
+        params={"visit_date": f"eq.{today}", "select": "visit_count"},
+    )
+    if not visit_res.is_success:
+        visit_err = {}
+        try:
+            visit_err = visit_res.json()
+        except ValueError:
+            visit_err = {}
+        if visit_res.status_code in (401, 403) or visit_err.get("code") == "42501":
+            raise HTTPException(
+                502,
+                "daily_visits 테이블의 service_role 조회 권한이 없습니다. "
+                "Supabase SQL Editor에서 'GRANT SELECT, INSERT, UPDATE ON TABLE public.daily_visits TO service_role;'을 실행해 주세요.",
+            )
+        raise HTTPException(
+            502,
+            "오늘 방문자 수 조회에 실패했습니다. Supabase daily_visits 테이블을 확인하세요.",
+        )
+    visit_rows = visit_res.json()
+    today_visitors = visit_rows[0]["visit_count"] if visit_rows else 0
+
+    users_res = await supabase_admin_request(
+        "GET",
+        "auth/v1/admin/users",
+        params={"page": 1, "per_page": 1},
+    )
+    if not users_res.is_success:
+        raise HTTPException(502, "전체 회원 수 조회에 실패했습니다.")
+    users_payload = users_res.json()
+    total_members = users_payload.get("total")
+    if total_members is None:
+        header_total = users_res.headers.get("x-total-count")
+        total_members = (
+            int(header_total)
+            if header_total and header_total.isdigit()
+            else len(users_payload.get("users") or [])
+        )
+
+    return {
+        "email": user["email"],
+        "today_visitors": int(today_visitors),
+        "total_members": int(total_members),
+    }
 
 
 @app.post("/logout", dependencies=[Depends(require_frontend)])

@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 type LoginFormProps = React.ComponentProps<"div"> & {
-  onLogin?: (email: string) => void
+  onLogin?: (email: string, isAdmin?: boolean) => void
 }
 
 export function LoginForm({
@@ -39,18 +39,22 @@ export function LoginForm({
     setNotice("")
     try {
       if (mode === "login") {
-        const user = await api<{ email: string }>("/login", {
+        const user = await api<{ email: string; is_admin?: boolean }>("/login", {
           email: trimmedEmail,
           password,
         })
-        onLogin?.(user.email)
+        onLogin?.(user.email, Boolean(user.is_admin))
       } else {
-        const result = await api<{ email: string; confirmed: boolean }>("/signup", {
+        const result = await api<{
+          email: string
+          confirmed: boolean
+          is_admin?: boolean
+        }>("/signup", {
           email: trimmedEmail,
           password,
         })
         if (result.confirmed) {
-          onLogin?.(result.email)
+          onLogin?.(result.email, Boolean(result.is_admin))
         } else {
           setNotice("가입 확인 이메일을 보냈습니다. 이메일 인증 후 로그인해 주세요.")
           setMode("login")
