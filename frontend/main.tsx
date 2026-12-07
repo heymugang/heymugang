@@ -42,7 +42,7 @@ function App() {
       (me) => setUser({ email: me.email, isAdmin: Boolean(me.is_admin) }),
       () => setUser(null)
     );
-    api("/visit", {}).catch(() => {});
+    api("/visit", {}).catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -263,6 +263,20 @@ function App() {
                 strokeWidth="1.25"
               />
             </svg>
+          </div>
+
+          <div className="mb-6 flex flex-wrap items-center justify-center gap-2 text-center">
+            <h4 className="m-0 text-sm font-medium sm:text-base">
+              Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?
+            </h4>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="whitespace-nowrap border-foreground/70 shadow-none"
+            >
+              정답 확인
+            </Button>
           </div>
 
           <h1 className="mb-7 text-3xl font-bold italic tracking-tight sm:text-4xl">
