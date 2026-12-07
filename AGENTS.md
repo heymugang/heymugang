@@ -1,4 +1,4 @@
-# AGENTS.md — 내비서(naebiseo) 에이전트 하네스
+# AGENTS.md — 헤이무강(naebiseo) 에이전트 하네스
 
 이 문서는 Andrej Karpathy의 코딩 에이전트 원칙을 기반으로, 본 프로젝트의 핵심 아키텍처 불변 조건(**Frontend ↔ Backend ↔ Supabase 단방향 경계**)을 강제하기 위한 작업 규범과 검증 하네스입니다.
 

@@ -81,8 +81,8 @@ export function LoginForm({
                 </h1>
                 <p className="text-balance text-muted-foreground">
                   {mode === "login"
-                    ? "Login to your 내비서 account"
-                    : "Sign up for your 내비서 account"}
+                    ? "Login to your 헤이무강 account"
+                    : "Sign up for your 헤이무강 account"}
                 </p>
               </div>
               <Field>
