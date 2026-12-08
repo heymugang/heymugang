@@ -9,6 +9,8 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from titanic.controller.titanic_controller import router as titanic_router
+
 ENV_PATH = Path(__file__).with_name(".env")
 _env_mtime: float | None = None
 
@@ -103,6 +105,9 @@ class Question(BaseModel):
 def require_frontend(request: Request):
     if request.headers.get("origin") not in FRONTEND_ORIGINS:
         raise HTTPException(403, "허용되지 않은 요청입니다.")
+
+
+app.include_router(titanic_router, dependencies=[Depends(require_frontend)])
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):

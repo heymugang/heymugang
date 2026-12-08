@@ -1,17 +1,19 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Ship } from "lucide-react";
+import { api } from "./api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const stages = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
-const stats = [
-  ["학습 데이터", "891명"],
-  ["테스트 데이터", "418명"],
-  ["학습 데이터 생존자", "342명"],
-  ["학습 데이터 생존율", "38.4%"],
-];
+type TitanicStats = {
+  train_count: number;
+  test_count: number;
+  survivor_count: number;
+  survival_rate: number;
+};
+
 const models = [
   { name: "Logistic Regression", accuracy: 79 },
   { name: "Decision Tree", accuracy: 77 },
@@ -23,6 +25,32 @@ const selectClass = "h-9 w-full rounded-md border border-input bg-background px-
 
 export function TitanicContent() {
   const [survived, setSurvived] = useState<boolean | null>(null);
+  const [stats, setStats] = useState<TitanicStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadStats() {
+      try {
+        const payload = await api<TitanicStats>("/titanic/stats");
+        if (active) setStats(payload);
+      } catch {
+        if (active) setStatsError(true);
+      }
+    }
+
+    void loadStats();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const statCards = [
+    ["학습 데이터", stats ? `${stats.train_count}명` : "—"],
+    ["테스트 데이터", stats ? `${stats.test_count}명` : "—"],
+    ["학습 데이터 생존자", stats ? `${stats.survivor_count}명` : "—"],
+    ["학습 데이터 생존율", stats ? `${stats.survival_rate.toFixed(1)}%` : "—"],
+  ];
 
   function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,8 +80,10 @@ export function TitanicContent() {
         ))}
       </ol>
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {stats.map(([label, value]) => (
+      {statsError && <p role="alert" className="mb-2 text-sm text-destructive">데이터 요약을 불러오지 못했습니다.</p>}
+      {!stats && !statsError && <p role="status" className="sr-only">데이터 요약을 불러오는 중입니다.</p>}
+      <dl aria-busy={!stats && !statsError} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {statCards.map(([label, value]) => (
           <div key={label} className="rounded-xl border border-border bg-card p-3">
             <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
             <dd className="mt-1 text-lg font-bold tabular-nums">{value}</dd>
