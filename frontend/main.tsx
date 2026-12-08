@@ -1,27 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 import { AdminPage } from "./AdminPage";
 import { api } from "./api";
 import { Chat } from "./Chat";
 import { LoginPage } from "./LoginForm";
+import { Navbar } from "./Navbar";
+import type { AuthUser, Page } from "./Navbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import "./style.css";
-
-type Page = "home" | "login" | "chat" | "admin";
-
-type AuthUser = {
-  email: string;
-  isAdmin: boolean;
-};
+import { TitanicContent } from "./TitanicContent";
 
 function getInitialPage(): Page {
   const path = window.location.pathname;
   if (path === "/login") return "login";
   if (path === "/admin") return "admin";
   if (path === "/chat") return "chat";
+  if (path === "/titanic") return "titanic";
   return "home";
 }
 
@@ -34,7 +31,6 @@ function App() {
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const [page, setPage] = useState<Page>(getInitialPage);
   const [query, setQuery] = useState("");
-  const [showIntro, setShowIntro] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -42,7 +38,7 @@ function App() {
       (me) => setUser({ email: me.email, isAdmin: Boolean(me.is_admin) }),
       () => setUser(null)
     );
-    api("/visit", {}).catch(() => { });
+    api("/visit", {}).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -83,7 +79,7 @@ function App() {
     navigate("home", true);
   }, [navigate]);
 
-  async function handleHomeLogout() {
+  async function handleNavbarLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
@@ -102,139 +98,117 @@ function App() {
     navigate(user ? "chat" : "login");
   }
 
-  if (user === undefined) {
-    return (
-      <div className="flex min-h-svh items-center justify-center bg-background p-6">
-        <p role="status" className="text-sm text-muted-foreground">
-          로그인 상태 확인 중…
-        </p>
-      </div>
-    );
-  }
+  function renderPageContent() {
+    if (user === undefined) {
+      return (
+        <div className="flex flex-1 items-center justify-center bg-background p-6">
+          <p role="status" className="text-sm text-muted-foreground">
+            로그인 상태 확인 중…
+          </p>
+        </div>
+      );
+    }
 
-  if (page === "login") {
-    if (user) {
-      if (user.isAdmin) {
+    if (page === "login") {
+      if (user) {
+        if (user.isAdmin) {
+          return (
+            <AdminPage
+              email={user.email}
+              onHome={() => navigate("home")}
+              onLogout={handleLogoutToHome}
+              onUnauthorized={handleUnauthorized}
+            />
+          );
+        }
+        return <Chat email={user.email} onLogout={handleLogoutToHome} />;
+      }
+      return (
+        <LoginPage
+          onLogin={handleLoginSuccess}
+          onBack={() => navigate("home")}
+        />
+      );
+    }
+
+    if (page === "admin") {
+      if (!user) {
         return (
-          <AdminPage
-            email={user.email}
-            onHome={() => navigate("home")}
-            onLogout={handleLogoutToHome}
-            onUnauthorized={handleUnauthorized}
+          <LoginPage
+            onLogin={handleLoginSuccess}
+            onBack={() => navigate("home")}
+          />
+        );
+      }
+      if (!user.isAdmin) {
+        return (
+          <div className="flex flex-1 flex-col items-center justify-center bg-background p-6 text-center">
+            <h1 className="text-xl font-semibold">접근 권한이 없습니다</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              관리자 계정으로 로그인해야 관리자 페이지에 접근할 수 있습니다.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("home")}
+              >
+                홈으로 이동
+              </Button>
+              <Button type="button" onClick={() => navigate("chat")}>
+                채팅으로 이동
+              </Button>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <AdminPage
+          email={user.email}
+          onHome={() => navigate("home")}
+          onLogout={handleLogoutToHome}
+          onUnauthorized={handleUnauthorized}
+        />
+      );
+    }
+
+    if (page === "chat") {
+      if (!user) {
+        return (
+          <LoginPage
+            onLogin={handleLoginSuccess}
+            onBack={() => navigate("home")}
           />
         );
       }
       return <Chat email={user.email} onLogout={handleLogoutToHome} />;
     }
-    return (
-      <LoginPage
-        onLogin={handleLoginSuccess}
-        onBack={() => navigate("home")}
-      />
-    );
-  }
 
-  if (page === "admin") {
-    if (!user) {
+    if (page === "titanic") {
       return (
-        <LoginPage
-          onLogin={handleLoginSuccess}
-          onBack={() => navigate("home")}
-        />
-      );
-    }
-    if (!user.isAdmin) {
-      return (
-        <div className="flex min-h-svh flex-col items-center justify-center bg-background p-6 text-center">
-          <h1 className="text-xl font-semibold">접근 권한이 없습니다</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            관리자 계정으로 로그인해야 관리자 페이지에 접근할 수 있습니다.
-          </p>
-          <div className="mt-5 flex gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate("home")}
-            >
-              홈으로 이동
-            </Button>
-            <Button type="button" onClick={() => navigate("chat")}>
-              채팅으로 이동
-            </Button>
-          </div>
+        <div className="flex-1 bg-background p-6 text-foreground">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("home")}
+          >
+            <ArrowLeft aria-hidden="true" />
+            메인으로
+          </Button>
+          <section aria-label="타이타닉 대표 이미지" className="mx-auto mt-6 max-w-6xl">
+            <img
+              src={`${import.meta.env.BASE_URL}titanic-hero.jpg`}
+              alt="노을이 비치는 바다 위의 타이타닉호"
+              className="block h-auto w-full"
+            />
+          </section>
+          <TitanicContent />
         </div>
       );
     }
+
     return (
-      <AdminPage
-        email={user.email}
-        onHome={() => navigate("home")}
-        onLogout={handleLogoutToHome}
-        onUnauthorized={handleUnauthorized}
-      />
-    );
-  }
-
-  if (page === "chat") {
-    if (!user) {
-      return (
-        <LoginPage
-          onLogin={handleLoginSuccess}
-          onBack={() => navigate("home")}
-        />
-      );
-    }
-    return <Chat email={user.email} onLogout={handleLogoutToHome} />;
-  }
-
-  return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="flex items-center justify-end gap-3 px-6 py-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setShowIntro((prev) => !prev)}
-        >
-          서비스 소개
-        </Button>
-        {user ? (
-          <>
-            {user.isAdmin && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate("admin")}
-              >
-                관리자
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate("chat")}
-            >
-              채팅
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleHomeLogout}
-              disabled={loggingOut}
-            >
-              {loggingOut ? "로그아웃 중…" : "로그아웃"}
-            </Button>
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate("login")}
-          >
-            login
-          </Button>
-        )}
-      </header>
-
       <main className="flex flex-1 flex-col items-center justify-center px-6 pb-24">
         <div className="flex w-full max-w-xl flex-col items-center">
           <div
@@ -299,33 +273,25 @@ function App() {
               />
             </div>
           </form>
-
-          {showIntro && (
-            <section
-              aria-label="서비스 소개"
-              className="mt-6 w-full rounded-xl border border-border bg-card p-5 text-sm text-card-foreground shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="font-semibold">헤이무강 (heymugang)</h2>
-                  <p className="mt-1 text-muted-foreground">
-                    나라의 수도, 통화, 태양계 행성 순서 등을 질문하면 바로 답해주는 서비스입니다.
-                    로그인 후 대화를 시작해 보세요.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowIntro(false)}
-                >
-                  닫기
-                </Button>
-              </div>
-            </section>
-          )}
         </div>
       </main>
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-col bg-background text-foreground ${
+        page === "chat" && user ? "h-dvh" : "min-h-svh"
+      }`}
+    >
+      <Navbar
+        currentPage={page}
+        user={user}
+        loggingOut={loggingOut}
+        onNavigate={(nextPage) => navigate(nextPage)}
+        onLogout={handleNavbarLogout}
+      />
+      <div className="flex min-h-0 flex-1 flex-col">{renderPageContent()}</div>
     </div>
   );
 }

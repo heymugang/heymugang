@@ -9,7 +9,7 @@ type LoginPageProps = {
 
 export function LoginPage({ onLogin, onBack }: LoginPageProps) {
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-muted p-6 md:p-10">
+    <div className="flex flex-1 flex-col items-center justify-center bg-muted p-6 md:p-10">
       <div className="w-full max-w-sm md:max-w-4xl">
         {onBack && (
           <div className="mb-4">

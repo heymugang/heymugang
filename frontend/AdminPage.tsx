@@ -93,7 +93,7 @@ export function AdminPage({
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
+    <div className="flex flex-1 flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-foreground/70 px-6 py-4">
         <h1 className="text-2xl font-semibold tracking-tight">
           heymugang ADMIN
