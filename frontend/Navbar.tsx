@@ -3,7 +3,7 @@ import { Menu, Moon, Ship, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
-export type Page = "home" | "login" | "chat" | "admin" | "titanic";
+export type Page = "home" | "login" | "chat" | "admin" | "titanic" | "saju";
 
 export type AuthUser = {
   email: string;
@@ -349,6 +349,16 @@ export function Navbar({
         >
           <Ship aria-hidden="true" />
           타이타닉
+        </Button>
+        <Button
+          type="button"
+          variant={currentPage === "saju" ? "secondary" : "outline"}
+          size="icon"
+          aria-label="사주풀이"
+          aria-current={currentPage === "saju" ? "page" : undefined}
+          onClick={() => onNavigate("saju")}
+        >
+          <span aria-hidden="true" className="text-xl leading-none">☯︎</span>
         </Button>
         <Button
           type="button"

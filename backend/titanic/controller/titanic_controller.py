@@ -1,17 +1,14 @@
 from fastapi import APIRouter
 
 from ..model.titanic_model import TitanicStats
+from ..service.titanic_service import TitanicService
 
 
-router = APIRouter(prefix="/titanic")
+router = APIRouter()
 
 
-@router.get("/stats", response_model=TitanicStats)
+@router.get("/titanic")
 def read_stats() -> TitanicStats:
-    return TitanicStats(
-        train_count=0,
-        test_count=0,
-        survivor_count=0,
-        survival_rate=0,
-    )
+    return TitanicService().read_stats()
+
 

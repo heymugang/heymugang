@@ -103,6 +103,13 @@ class Question(BaseModel):
 
 
 def require_frontend(request: Request):
+    if (
+        request.method == "GET"
+        and request.url.path == "/titanic"
+        and request.headers.get("sec-fetch-site") == "same-origin"
+        and request.headers.get("referer") == str(request.url_for("swagger_ui_html"))
+    ):
+        return
     if request.headers.get("origin") not in FRONTEND_ORIGINS:
         raise HTTPException(403, "허용되지 않은 요청입니다.")
 
@@ -203,7 +210,7 @@ def set_session_cookie(response: Response, session: dict):
     )
 
 
-@app.post("/login", dependencies=[Depends(require_frontend)])
+@app.post("/login", dependencies=[Depends(require_frontend)], include_in_schema=False)
 async def login(data: Credentials, response: Response):
     # 프론트에서 넘어온 이메일과 진입시간을 작성하는 로그
     print(f"[login] email={data.email}, time={datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", flush=True)
@@ -219,7 +226,7 @@ async def login(data: Credentials, response: Response):
     return {"email": user["email"], "is_admin": is_admin_user(user)}
 
 
-@app.post("/signup", dependencies=[Depends(require_frontend)])
+@app.post("/signup", dependencies=[Depends(require_frontend)], include_in_schema=False)
 async def signup(data: Credentials, response: Response):
     result = await auth_request("POST", "signup", body=data.model_dump())
     payload = result.json()
@@ -242,12 +249,12 @@ async def signup(data: Credentials, response: Response):
     return {"email": data.email, "confirmed": False, "is_admin": False}
 
 
-@app.get("/me")
+@app.get("/me", include_in_schema=False)
 async def me(user=Depends(current_user)):
     return {"email": user["email"], "is_admin": is_admin_user(user)}
 
 
-@app.post("/visit", dependencies=[Depends(require_frontend)])
+@app.post("/visit", dependencies=[Depends(require_frontend)], include_in_schema=False)
 async def record_visit(
     response: Response, naebiseo_visited: str | None = Cookie(default=None)
 ):
@@ -277,7 +284,7 @@ async def record_visit(
     return {"ok": True, "counted": True}
 
 
-@app.get("/admin/stats", dependencies=[Depends(require_frontend)])
+@app.get("/admin/stats", dependencies=[Depends(require_frontend)], include_in_schema=False)
 async def admin_stats(user=Depends(require_admin)):
     today = today_kst()
     visit_res = await supabase_admin_request(
@@ -328,7 +335,7 @@ async def admin_stats(user=Depends(require_admin)):
     }
 
 
-@app.post("/logout", dependencies=[Depends(require_frontend)])
+@app.post("/logout", dependencies=[Depends(require_frontend)], include_in_schema=False)
 async def logout(response: Response, naebiseo_access: str | None = Cookie(default=None)):
     if naebiseo_access:
         result = await auth_request("POST", "logout?scope=local", token=naebiseo_access)
@@ -338,7 +345,7 @@ async def logout(response: Response, naebiseo_access: str | None = Cookie(defaul
     return {"ok": True}
 
 
-@app.post("/chat", dependencies=[Depends(require_frontend), Depends(current_user)])
+@app.post("/chat", dependencies=[Depends(require_frontend), Depends(current_user)], include_in_schema=False)
 def chat(data: Question):
     question = data.question.strip()
 

@@ -8,6 +8,7 @@ import { Chat } from "./Chat";
 import { LoginPage } from "./LoginForm";
 import { Navbar } from "./Navbar";
 import type { AuthUser, Page } from "./Navbar";
+import { SajuPage } from "./SajuPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import "./style.css";
@@ -19,6 +20,7 @@ function getInitialPage(): Page {
   if (path === "/admin") return "admin";
   if (path === "/chat") return "chat";
   if (path === "/titanic") return "titanic";
+  if (path === "/saju") return "saju";
   return "home";
 }
 
@@ -99,6 +101,8 @@ function App() {
   }
 
   function renderPageContent() {
+    if (page === "saju") return <SajuPage />;
+
     if (user === undefined) {
       return (
         <div className="flex flex-1 items-center justify-center bg-background p-6">

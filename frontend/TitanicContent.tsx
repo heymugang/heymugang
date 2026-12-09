@@ -32,7 +32,7 @@ export function TitanicContent() {
     let active = true;
     async function loadStats() {
       try {
-        const payload = await api<TitanicStats>("/titanic/stats");
+        const payload = await api<TitanicStats>("/titanic");
         if (active) setStats(payload);
       } catch {
         if (active) setStatsError(true);
