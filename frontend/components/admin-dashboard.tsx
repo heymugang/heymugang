@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useState } from "react";
-import { api, ApiError } from "./api";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,6 +10,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useAuthNavigation } from "@/hooks/use-auth-navigation";
+import { api, ApiError } from "@/lib/api";
 
 type AdminTab = "dashboard" | "members" | "settings";
 
@@ -17,25 +21,14 @@ type AdminStats = {
   total_members: number;
 };
 
-type AdminPageProps = {
-  email: string;
-  onHome: () => void;
-  onLogout: () => void;
-  onUnauthorized: () => void;
-};
-
 const NAV_ITEMS: { id: AdminTab; label: string }[] = [
   { id: "dashboard", label: "대시보드" },
   { id: "members", label: "회원 관리" },
   { id: "settings", label: "서비스 설정" },
 ];
 
-export function AdminPage({
-  email,
-  onHome,
-  onLogout,
-  onUnauthorized,
-}: AdminPageProps) {
+export function AdminDashboard({ email }: { email: string }) {
+  const { unauthorized: onUnauthorized, logoutToHome: onLogout } = useAuthNavigation();
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,13 +94,17 @@ export function AdminPage({
 
         <div className="flex items-center gap-4">
           <Button
-            type="button"
+            asChild
             variant="outline"
             className="min-w-20 border-foreground/70 shadow-none"
-            onClick={onHome}
-            disabled={loggingOut}
           >
-            홈
+            <Link
+              href="/"
+              aria-disabled={loggingOut}
+              className={loggingOut ? "pointer-events-none opacity-50" : undefined}
+            >
+              홈
+            </Link>
           </Button>
           <span className="text-sm font-medium" title={email}>
             관리자님
@@ -152,8 +149,8 @@ export function AdminPage({
                 {error || "관리자 계정만 관리자 페이지에 접근할 수 있습니다."}
               </p>
               <div className="mt-4 flex gap-2">
-                <Button type="button" variant="outline" onClick={onHome}>
-                  메인으로 이동
+                <Button asChild variant="outline">
+                  <Link href="/">메인으로 이동</Link>
                 </Button>
               </div>
             </div>

@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -5,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground";
-const fieldLayout = { display: "grid", minWidth: 0, rowGap: 8 } as const;
+const fieldClass = "grid min-w-0 gap-y-2";
 
-export function SajuPage() {
+export function SajuForm() {
   const [submitted, setSubmitted] = useState(false);
   const [birthTimeUnknown, setBirthTimeUnknown] = useState(false);
 
@@ -21,24 +23,16 @@ export function SajuPage() {
       <Card className="mx-auto w-full max-w-xl p-5 sm:p-6">
         <h1 className="text-xl font-semibold">사주풀이</h1>
         <form onSubmit={handleSubmit} onChange={() => setSubmitted(false)} className="grid gap-5">
-          <div style={fieldLayout}>
+          <div className={fieldClass}>
             <Label htmlFor="saju-name">이름</Label>
             <Input id="saju-name" name="name" autoComplete="name" className="h-9" required />
           </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              columnGap: 16,
-              rowGap: 20,
-              alignItems: "start",
-            }}
-          >
-            <div style={fieldLayout}>
+          <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
+            <div className={fieldClass}>
               <Label htmlFor="saju-birth-date">생년월일</Label>
               <Input id="saju-birth-date" name="birthDate" type="date" className="h-9" required />
             </div>
-            <div style={fieldLayout}>
+            <div className={fieldClass}>
               <Label htmlFor="saju-birth-time">태어난 시간</Label>
               <div className="flex items-center gap-3">
                 <Input
@@ -62,14 +56,14 @@ export function SajuPage() {
                 </Label>
               </div>
             </div>
-            <div style={fieldLayout}>
+            <div className={fieldClass}>
               <Label htmlFor="saju-calendar">양력/음력</Label>
               <select id="saju-calendar" name="calendar" className={selectClass}>
                 <option value="solar">양력</option>
                 <option value="lunar">음력</option>
               </select>
             </div>
-            <div style={fieldLayout}>
+            <div className={fieldClass}>
               <Label htmlFor="saju-gender">성별</Label>
               <select id="saju-gender" name="gender" className={selectClass} defaultValue="" required>
                 <option value="" disabled>선택</option>

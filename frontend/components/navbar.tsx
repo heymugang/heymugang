@@ -1,14 +1,15 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, Moon, Ship, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-
-export type Page = "home" | "login" | "chat" | "admin" | "titanic" | "saju";
-
-export type AuthUser = {
-  email: string;
-  isAdmin: boolean;
-};
+import { useAuthNavigation } from "@/hooks/use-auth-navigation";
+import { api } from "@/lib/api";
+import { useAuthStore } from "@/store/auth-store";
+import { useThemeStore } from "@/store/theme-store";
 
 const DEV_TOOLS = [
   {
@@ -135,6 +136,15 @@ const DEV_TOOLS = [
       </svg>
     ),
   },
+  {
+    name: "Next.js",
+    href: "https://nextjs.org/",
+    icon: (
+      <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="currentColor" aria-hidden="true">
+        <path d="M18.665 21.978C16.758 23.255 14.465 24 12 24 5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251l9.85 12.727Zm-3.332-8.533 1.6 2.061V7.2h-1.6v6.245Z" />
+      </svg>
+    ),
+  },
 ] as const;
 
 const SNS_LINKS = [
@@ -190,47 +200,48 @@ const SNS_LINKS = [
   },
 ] as const;
 
-type NavbarProps = {
-  currentPage: Page;
-  user: AuthUser | null | undefined;
-  loggingOut: boolean;
-  onNavigate: (page: Page) => void;
-  onLogout: () => void;
-};
+export function Navbar() {
+  const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const { logoutToHome } = useAuthNavigation();
+  const [loggingOut, setLoggingOut] = useState(false);
 
-export function Navbar({
-  currentPage,
-  user,
-  loggingOut,
-  onNavigate,
-  onLogout,
-}: NavbarProps) {
-  const [darkMode, setDarkMode] = useState(() => {
-    try {
-      return sessionStorage.getItem("heymugang-theme") !== "light";
-    } catch {
-      return true;
-    }
-  });
+  const darkMode = useThemeStore((state) => state.darkMode);
+  const toggleDarkMode = useThemeStore((state) => state.toggleDarkMode);
   const themeLabel = darkMode ? "라이트 모드로 전환" : "다크 모드로 전환";
 
   useEffect(() => {
+    void useThemeStore.persist.rehydrate();
+  }, []);
+
+  useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
-    try {
-      sessionStorage.setItem("heymugang-theme", darkMode ? "dark" : "light");
-    } catch {
-      // The theme still works when browser storage is unavailable.
-    }
   }, [darkMode]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
+  const [lastPathname, setLastPathname] = useState(pathname);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Close the menu and intro panel whenever the route changes.
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
     setMenuOpen(false);
     setShowIntro(false);
-  }, [currentPage]);
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await api("/logout", {});
+      logoutToHome();
+    } catch {
+      // 로그아웃 요청 실패 시 현재 상태 유지
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     if (!menuOpen && !showIntro) return;
@@ -333,32 +344,29 @@ export function Navbar({
       </div>
 
       <nav aria-label="주 메뉴" className="flex flex-wrap items-center justify-end gap-3">
-        {currentPage !== "home" && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onNavigate("home")}
-          >
-            홈
+        {pathname !== "/" && (
+          <Button asChild variant="outline">
+            <Link href="/">홈</Link>
           </Button>
         )}
-        <Button
-          type="button"
-          variant={currentPage === "titanic" ? "secondary" : "outline"}
-          onClick={() => onNavigate("titanic")}
-        >
-          <Ship aria-hidden="true" />
-          타이타닉
+        <Button asChild variant={pathname === "/titanic" ? "secondary" : "outline"}>
+          <Link href="/titanic">
+            <Ship aria-hidden="true" />
+            타이타닉
+          </Link>
         </Button>
         <Button
-          type="button"
-          variant={currentPage === "saju" ? "secondary" : "outline"}
+          asChild
+          variant={pathname === "/saju" ? "secondary" : "outline"}
           size="icon"
-          aria-label="사주풀이"
-          aria-current={currentPage === "saju" ? "page" : undefined}
-          onClick={() => onNavigate("saju")}
         >
-          <span aria-hidden="true" className="text-xl leading-none">☯︎</span>
+          <Link
+            href="/saju"
+            aria-label="사주풀이"
+            aria-current={pathname === "/saju" ? "page" : undefined}
+          >
+            <span aria-hidden="true" className="text-xl leading-none">☯︎</span>
+          </Link>
         </Button>
         <Button
           type="button"
@@ -370,25 +378,17 @@ export function Navbar({
         {user ? (
           <>
             {user.isAdmin && (
-              <Button
-                type="button"
-                variant={currentPage === "admin" ? "secondary" : "outline"}
-                onClick={() => onNavigate("admin")}
-              >
-                관리자
+              <Button asChild variant={pathname === "/admin" ? "secondary" : "outline"}>
+                <Link href="/admin">관리자</Link>
               </Button>
             )}
-            <Button
-              type="button"
-              variant={currentPage === "chat" ? "secondary" : "outline"}
-              onClick={() => onNavigate("chat")}
-            >
-              채팅
+            <Button asChild variant={pathname === "/chat" ? "secondary" : "outline"}>
+              <Link href="/chat">채팅</Link>
             </Button>
             <Button
               type="button"
               variant="outline"
-              onClick={onLogout}
+              onClick={handleLogout}
               disabled={loggingOut}
             >
               {loggingOut ? "로그아웃 중…" : "로그아웃"}
@@ -396,12 +396,8 @@ export function Navbar({
           </>
         ) : (
           user !== undefined && (
-            <Button
-              type="button"
-              variant={currentPage === "login" ? "secondary" : "outline"}
-              onClick={() => onNavigate("login")}
-            >
-              login
+            <Button asChild variant={pathname === "/login" ? "secondary" : "outline"}>
+              <Link href="/login">login</Link>
             </Button>
           )
         )}
@@ -411,7 +407,7 @@ export function Navbar({
           size="icon"
           aria-label={themeLabel}
           title={themeLabel}
-          onClick={() => setDarkMode((previous) => !previous)}
+          onClick={toggleDarkMode}
         >
           {darkMode ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </Button>

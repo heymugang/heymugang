@@ -1,10 +1,12 @@
+"use client";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { Ship } from "lucide-react";
-import { api } from "./api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { api } from "@/lib/api";
 
 const stages = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
 type TitanicStats = {
