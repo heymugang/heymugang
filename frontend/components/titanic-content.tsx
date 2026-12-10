@@ -9,12 +9,22 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 
 const stages = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
+
+// GET /titanic 응답 타입: backend/titanic/model/titanic_model.py 의 TitanicStats 와 키가 같아야 합니다.
 type TitanicStats = {
   train_count: number;
   test_count: number;
   survivor_count: number;
   survival_rate: number;
 };
+
+// 화면 라벨 ↔ 백엔드 키 매핑 (backend/titanic/service/titanic_service.py 의 summary 딕셔너리 키와 1:1)
+const DATA_SUMMARY: { label: string; key: keyof TitanicStats; unit: string; digits?: number }[] = [
+  { label: "학습 데이터", key: "train_count", unit: "명" },
+  { label: "테스트 데이터", key: "test_count", unit: "명" },
+  { label: "학습 데이터 생존자", key: "survivor_count", unit: "명" },
+  { label: "학습 데이터 생존율", key: "survival_rate", unit: "%", digits: 1 },
+];
 
 const models = [
   { name: "Logistic Regression", accuracy: 79 },
@@ -47,13 +57,6 @@ export function TitanicContent() {
     };
   }, []);
 
-  const statCards = [
-    ["학습 데이터", stats ? `${stats.train_count}명` : "—"],
-    ["테스트 데이터", stats ? `${stats.test_count}명` : "—"],
-    ["학습 데이터 생존자", stats ? `${stats.survivor_count}명` : "—"],
-    ["학습 데이터 생존율", stats ? `${stats.survival_rate.toFixed(1)}%` : "—"],
-  ];
-
   function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -85,10 +88,12 @@ export function TitanicContent() {
       {statsError && <p role="alert" className="mb-2 text-sm text-destructive">데이터 요약을 불러오지 못했습니다.</p>}
       {!stats && !statsError && <p role="status" className="sr-only">데이터 요약을 불러오는 중입니다.</p>}
       <dl aria-busy={!stats && !statsError} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {statCards.map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-border bg-card p-3">
+        {DATA_SUMMARY.map(({ label, key, unit, digits }) => (
+          <div key={key} className="rounded-xl border border-border bg-card p-3">
             <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
-            <dd className="mt-1 text-lg font-bold tabular-nums">{value}</dd>
+            <dd className="mt-1 text-lg font-bold tabular-nums">
+              {stats ? `${digits === undefined ? stats[key] : stats[key].toFixed(digits)}${unit}` : "—"}
+            </dd>
           </div>
         ))}
       </dl>

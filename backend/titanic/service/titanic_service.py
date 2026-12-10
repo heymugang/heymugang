@@ -22,12 +22,15 @@ class TitanicService:
         with (DATA_DIR / "test.csv").open(encoding="utf-8", newline="") as test_file:
             test_count = sum(1 for _ in csv.DictReader(test_file))
 
-        return TitanicStats(
-            train_count=train_count,
-            test_count=test_count,
-            survivor_count=survivor_count,
-            survival_rate=100 * survivor_count / train_count if train_count else 0.0,
-        )
+        # 응답 키 ↔ 프론트 매핑: frontend/components/titanic-content.tsx 의 DATA_SUMMARY key 와 1:1
+        summary = {
+            "train_count": train_count,
+            "test_count": test_count,
+            "survivor_count": survivor_count,
+            "survival_rate": 100 * survivor_count / train_count if train_count else 0.0,
+        }
+        logging.getLogger("uvicorn.error").info("Titanic data summary: %s", summary)
+        return TitanicStats(**summary)
 
 
 if __name__ == "__main__":
