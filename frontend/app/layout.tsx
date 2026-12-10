@@ -11,6 +11,7 @@ const geist = Geist({
 
 export const metadata: Metadata = {
   title: "헤이무강",
+  icons: { icon: "/logo/favicon.ico" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
