@@ -29,7 +29,16 @@ def refresh_env(*, force: bool = False):
 refresh_env(force=True)
 
 app = FastAPI()
-FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
+FRONTEND_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://127.0.0.1:5173,http://localhost:5173,"
+        "https://heymugang.com,https://www.heymugang.com",
+    ).split(",")
+    if origin.strip()
+]
+PUBLIC_BACKEND_URL = os.getenv("PUBLIC_BACKEND_URL", "").strip().rstrip("/")
 COOKIE = "naebiseo_access"
 VISIT_COOKIE = "naebiseo_visited"
 KST = timezone(timedelta(hours=9))
@@ -107,9 +116,16 @@ def require_frontend(request: Request):
         request.method == "GET"
         and request.url.path == "/titanic"
         and request.headers.get("sec-fetch-site") == "same-origin"
-        and request.headers.get("referer") == str(request.url_for("swagger_ui_html"))
     ):
-        return
+        # Behind a proxy, use the configured public URL for the exact Referer check.
+        docs_path = app.url_path_for("swagger_ui_html")
+        docs_url = (
+            f"{PUBLIC_BACKEND_URL}{docs_path}"
+            if PUBLIC_BACKEND_URL
+            else str(request.url_for("swagger_ui_html"))
+        )
+        if request.headers.get("referer") == docs_url:
+            return
     if request.headers.get("origin") not in FRONTEND_ORIGINS:
         raise HTTPException(403, "허용되지 않은 요청입니다.")
 

@@ -1,7 +1,9 @@
-const API_BASE =
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+const API_BASE = configuredApiUrl || (
   typeof window !== "undefined"
     ? `http://${window.location.hostname}:8080`
-    : "http://127.0.0.1:8080";
+    : "http://127.0.0.1:8080"
+);
 
 export class ApiError extends Error {
   status: number;
