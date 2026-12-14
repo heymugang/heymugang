@@ -3,7 +3,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, MoonStar } from "lucide-react";
 import { HomeSearch } from "@/components/home-search";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import mugangAvatar from "@/public/mugang-avatar.jpg";
 import titanicHero from "@/public/titanic-hero.jpg";
@@ -12,16 +11,8 @@ export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col items-center px-6 pb-24">
       <section className="flex w-full max-w-xl flex-col items-center pt-16 text-center">
-        <div aria-hidden="true" className="relative mb-10 flex h-40 w-80 items-center justify-center sm:w-96">
-          <div className="absolute left-0 top-6 w-40 -rotate-6 overflow-hidden rounded-xl border-4 border-card shadow-lg sm:w-48">
-            <Image src={titanicHero} alt="" sizes="192px" className="aspect-[4/3] h-auto w-full object-cover" />
-          </div>
-          <div className="absolute right-0 top-6 flex aspect-[4/3] w-40 rotate-6 items-center justify-center overflow-hidden rounded-xl border-4 border-card bg-gradient-to-br from-indigo-950 via-violet-900 to-rose-900 shadow-lg sm:w-48">
-            <MoonStar className="size-12 text-amber-200" />
-          </div>
-          <div className="relative z-10 w-40 overflow-hidden rounded-xl border-4 border-card shadow-xl">
-            <Image src={mugangAvatar} alt="" sizes="160px" priority className="aspect-square h-auto w-full object-cover" />
-          </div>
+        <div aria-hidden="true" className="mb-10 w-40 overflow-hidden rounded-xl border-4 border-card shadow-xl">
+          <Image src={mugangAvatar} alt="" sizes="160px" priority className="aspect-square h-auto w-full object-cover" />
         </div>
 
         <h1 className="mb-3 text-4xl font-bold italic tracking-tight sm:text-5xl">heymugang</h1>
@@ -34,13 +25,6 @@ export default function HomePage() {
         </p>
 
         <HomeSearch />
-
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-          <h4 className="m-0 text-sm font-medium">Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?</h4>
-          <Button asChild variant="outline" size="sm" className="whitespace-nowrap border-foreground/70 shadow-none">
-            <Link href="/titanic">정답 확인</Link>
-          </Button>
-        </div>
       </section>
 
       <section className="mt-28 flex w-full max-w-3xl flex-col items-center">
