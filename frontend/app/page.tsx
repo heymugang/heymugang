@@ -37,13 +37,8 @@ export default function HomePage() {
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <h4 className="m-0 text-sm font-medium">Quiz 01. 타이타닉호에 탄 승객은 총 몇 명인가요?</h4>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="whitespace-nowrap border-foreground/70 shadow-none"
-          >
-            정답 확인
+          <Button asChild variant="outline" size="sm" className="whitespace-nowrap border-foreground/70 shadow-none">
+            <Link href="/titanic">정답 확인</Link>
           </Button>
         </div>
       </section>

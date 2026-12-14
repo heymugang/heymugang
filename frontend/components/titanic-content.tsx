@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Ship } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 
@@ -26,17 +23,35 @@ const DATA_SUMMARY: { label: string; key: keyof TitanicStats; unit: string; digi
   { label: "학습 데이터 생존율", key: "survival_rate", unit: "%", digits: 1 },
 ];
 
-const models = [
-  { name: "Logistic Regression", accuracy: 79 },
-  { name: "Decision Tree", accuracy: 77 },
-  { name: "Random Forest", accuracy: 82 },
-  { name: "KNN", accuracy: 75 },
+type UsageFilter = "all" | "used" | "unused";
+
+// 피처 엔지니어링 표 (backend/titanic/data/train.csv 891행 기준 요약)
+const FEATURES: {
+  key: string;
+  label: string;
+  dataType: string;
+  scale: string;
+  missing: string;
+  outlier: string;
+  defaultUsed: boolean;
+  methods: string[];
+}[] = [
+  { key: "PassengerId", label: "승객 번호", dataType: "정수 (int)", scale: "1 ~ 891 · 식별자", missing: "0", outlier: "없음", defaultUsed: false, methods: ["제거", "그대로 사용"] },
+  { key: "Pclass", label: "객실 등급", dataType: "범주형 · 순서 (int)", scale: "1 · 2 · 3", missing: "0", outlier: "없음", defaultUsed: true, methods: ["그대로 사용", "원-핫 인코딩"] },
+  { key: "Name", label: "이름", dataType: "문자열 (str)", scale: "—", missing: "0", outlier: "없음", defaultUsed: false, methods: ["호칭(Title) 추출", "제거"] },
+  { key: "Sex", label: "성별", dataType: "범주형 (str)", scale: "male · female", missing: "0", outlier: "없음", defaultUsed: true, methods: ["레이블 인코딩", "원-핫 인코딩"] },
+  { key: "Age", label: "나이", dataType: "실수 (float)", scale: "0.42 ~ 80", missing: "177 (19.9%)", outlier: "고령 소수", defaultUsed: true, methods: ["중앙값 대체", "호칭별 중앙값 대체", "구간화 (Binning)", "결측 행 제거"] },
+  { key: "SibSp", label: "형제·배우자 수", dataType: "정수 (int)", scale: "0 ~ 8", missing: "0", outlier: "5 이상 소수", defaultUsed: true, methods: ["그대로 사용", "가족 수로 합치기", "구간화 (Binning)"] },
+  { key: "Parch", label: "부모·자녀 수", dataType: "정수 (int)", scale: "0 ~ 6", missing: "0", outlier: "4 이상 소수", defaultUsed: true, methods: ["그대로 사용", "가족 수로 합치기", "구간화 (Binning)"] },
+  { key: "Ticket", label: "티켓 번호", dataType: "문자열 (str)", scale: "—", missing: "0", outlier: "없음", defaultUsed: false, methods: ["제거", "접두어 추출"] },
+  { key: "Fare", label: "운임", dataType: "실수 (float)", scale: "0 ~ 512.33", missing: "0", outlier: "상위 극단값 (512.33)", defaultUsed: true, methods: ["로그 변환", "표준화", "구간화 (Binning)", "그대로 사용"] },
+  { key: "Cabin", label: "객실 번호", dataType: "문자열 (str)", scale: "—", missing: "687 (77.1%)", outlier: "없음", defaultUsed: false, methods: ["제거", "갑판 문자 추출", "결측 여부 플래그"] },
+  { key: "Embarked", label: "승선 항구", dataType: "범주형 (str)", scale: "C · Q · S", missing: "2 (0.2%)", outlier: "없음", defaultUsed: true, methods: ["최빈값(S) 대체 + 원-핫", "최빈값(S) 대체 + 레이블", "결측 행 제거"] },
 ];
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground";
 
 export function TitanicContent() {
-  const [survived, setSurvived] = useState<boolean | null>(null);
   const [stats, setStats] = useState<TitanicStats | null>(null);
   const [statsError, setStatsError] = useState(false);
 
@@ -56,15 +71,6 @@ export function TitanicContent() {
       active = false;
     };
   }, []);
-
-  function predict(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const age = Number(data.get("age"));
-    const passengerClass = data.get("passengerClass");
-    const isFemale = data.get("gender") === "female";
-    setSurvived((isFemale && passengerClass !== "3") || (age < 16 && passengerClass !== "3"));
-  }
 
   return (
     <section aria-labelledby="titanic-project-title" className="mx-auto mt-6 max-w-6xl rounded-2xl border border-border bg-background p-3 text-foreground sm:p-5">
@@ -98,63 +104,116 @@ export function TitanicContent() {
         ))}
       </dl>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Card className="gap-3 border border-border bg-card p-3 text-foreground ring-0 sm:p-4">
-          <div>
-            <h2 className="font-semibold">알고리즘 성능 비교</h2>
-            <p className="mt-1 text-xs text-muted-foreground">정확도 · 예시 데이터</p>
-          </div>
-          <ul className="space-y-3">
-            {models.map(({ name, accuracy }) => (
-              <li key={name}>
-                <div className="mb-1 flex justify-between gap-2 text-xs text-secondary-foreground">
-                  <span>{name}</span>
-                  <span className="tabular-nums">{accuracy}%</span>
-                </div>
-                <div aria-hidden="true" className="h-1.5 rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-slate-500" style={{ width: `${accuracy}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card className="gap-3 border border-border bg-card p-3 text-foreground ring-0 sm:p-4">
-          <div>
-            <h2 className="font-semibold">나의 생존 가능성 예측</h2>
-            <p className="mt-1 text-xs text-muted-foreground">내가 타이타닉에 탑승했다면?</p>
-          </div>
-          <form onSubmit={predict} className="grid gap-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="titanic-gender">성별</Label>
-              <select id="titanic-gender" name="gender" defaultValue="female" className={selectClass}>
-                <option value="female">여성</option>
-                <option value="male">남성</option>
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="titanic-age">나이</Label>
-              <Input id="titanic-age" name="age" type="number" min={0} max={120} defaultValue={25} required className="border-input bg-background text-foreground" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="titanic-class">객실 등급</Label>
-              <select id="titanic-class" name="passengerClass" defaultValue="1" className={selectClass}>
-                <option value="1">1등석</option>
-                <option value="2">2등석</option>
-                <option value="3">3등석</option>
-              </select>
-            </div>
-            <Button type="submit" className="mt-1">생존 예측하기</Button>
-          </form>
-
-          <div aria-live="polite" className="rounded-lg border border-border p-2 text-center">
-            <p className="text-xs text-muted-foreground">예측 결과 예시</p>
-            <p className={`mt-1 text-lg font-bold ${survived === false ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}`}>
-              {survived === false ? "미생존" : "생존"}
-            </p>
-          </div>
-        </Card>
-      </div>
+      <FeatureEngineering />
     </section>
+  );
+}
+
+function FeatureEngineering() {
+  const [used, setUsed] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(FEATURES.map(({ key, defaultUsed }) => [key, defaultUsed])),
+  );
+  const [methods, setMethods] = useState<Record<string, string>>(() =>
+    Object.fromEntries(FEATURES.map(({ key, methods: options }) => [key, options[0]])),
+  );
+  const [filter, setFilter] = useState<UsageFilter>("all");
+
+  const usedCount = FEATURES.filter(({ key }) => used[key]).length;
+  const rows = FEATURES.filter(({ key }) =>
+    filter === "all" ? true : filter === "used" ? used[key] : !used[key],
+  );
+
+  return (
+    <div className="mt-6">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">피처 엔지니어링</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            학습에 사용할 피처를 고르고 처리 방법을 정해 보세요. 타깃: 생존 여부(Survived) · 선택된 피처 {usedCount}/
+            {FEATURES.length}개
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Label htmlFor="feature-filter" className="whitespace-nowrap text-xs text-muted-foreground">
+            보기
+          </Label>
+          <select
+            id="feature-filter"
+            value={filter}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "all" || value === "used" || value === "unused") setFilter(value);
+            }}
+            className={`${selectClass} w-28`}
+          >
+            <option value="all">전체</option>
+            <option value="used">사용</option>
+            <option value="unused">미사용</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full min-w-[820px] text-left text-sm">
+          <thead className="bg-muted/50 text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-14 px-3 py-2.5 text-center font-medium">사용</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">피처</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">데이터 타입</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">스케일</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">결측치</th>
+              <th scope="col" className="px-3 py-2.5 font-medium">아웃라이어</th>
+              <th scope="col" className="w-60 px-3 py-2.5 font-medium">처리 방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ key, label, dataType, scale, missing, outlier, methods: options }) => (
+              <tr key={key} className={`border-t border-border ${used[key] ? "" : "text-muted-foreground"}`}>
+                <td className="px-3 py-2 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`${label}(${key}) 사용`}
+                    checked={used[key]}
+                    onChange={(event) => setUsed((prev) => ({ ...prev, [key]: event.target.checked }))}
+                    className="size-4 accent-foreground"
+                  />
+                </td>
+                <th scope="row" className="px-3 py-2 font-medium">
+                  {label} <span className="text-muted-foreground">({key})</span>
+                </th>
+                <td className="px-3 py-2">{dataType}</td>
+                <td className="px-3 py-2 tabular-nums">{scale}</td>
+                <td className={`px-3 py-2 tabular-nums ${missing === "0" ? "" : "text-amber-600 dark:text-amber-400"}`}>
+                  {missing}
+                </td>
+                <td className="px-3 py-2">{outlier}</td>
+                <td className="px-3 py-2">
+                  <select
+                    aria-label={`${label}(${key}) 처리 방법`}
+                    value={methods[key]}
+                    disabled={!used[key]}
+                    onChange={(event) => setMethods((prev) => ({ ...prev, [key]: event.target.value }))}
+                    className={`${selectClass} disabled:opacity-50`}
+                  >
+                    {options.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr className="border-t border-border">
+                <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                  해당하는 피처가 없습니다.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
