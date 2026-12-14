@@ -6,13 +6,10 @@ import { usePathname } from "next/navigation";
 import {
   Grip,
   Info,
-  LogIn,
-  LogOut,
   Menu,
   MessageCircle,
   Moon,
   ShieldCheck,
-  Ship,
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -284,23 +281,37 @@ export function Navbar() {
   }, [menuOpen, launcherOpen, showIntro]);
 
   const tileClass =
-    "group flex flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-xs font-medium text-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-muted data-[active=true]:bg-muted";
+    "group flex rounded-xl font-medium text-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-muted data-[active=true]:bg-muted";
+  const tileLayoutClass = {
+    tile: "flex-col items-center gap-1.5 px-1 py-3 text-xs",
+    row: "w-full flex-row items-center gap-3 px-3 py-2.5 text-sm",
+  } as const;
+  const tileLabelClass = {
+    tile: "w-full truncate text-center",
+    row: "truncate text-left",
+  } as const;
+  const emojiClass = "text-xl leading-none";
   const tileIconClass =
     "flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-transform duration-200 group-hover:scale-110 dark:bg-input/30 [&_svg]:size-5";
 
-  function launcherLink(href: string, label: string, icon: ReactNode) {
+  function launcherLink(
+    href: string,
+    label: string,
+    icon: ReactNode,
+    layout: "tile" | "row" = "tile",
+  ) {
     return (
       <Link
         key={href}
         href={href}
         aria-current={pathname === href ? "page" : undefined}
         onClick={() => setLauncherOpen(false)}
-        className={tileClass}
+        className={`${tileClass} ${tileLayoutClass[layout]}`}
       >
         <span aria-hidden="true" className={tileIconClass}>
           {icon}
         </span>
-        <span className="w-full truncate text-center">{label}</span>
+        <span className={tileLabelClass[layout]}>{label}</span>
       </Link>
     );
   }
@@ -310,8 +321,9 @@ export function Navbar() {
     label: string,
     icon: ReactNode,
     onClick: () => void,
-    options: { pressed?: boolean; disabled?: boolean } = {},
+    options: { pressed?: boolean; disabled?: boolean; layout?: "tile" | "row" } = {},
   ) {
+    const layout = options.layout ?? "tile";
     return (
       <button
         key={key}
@@ -319,12 +331,12 @@ export function Navbar() {
         data-active={options.pressed ? "true" : undefined}
         disabled={options.disabled}
         onClick={onClick}
-        className={tileClass}
+        className={`${tileClass} ${tileLayoutClass[layout]}`}
       >
         <span aria-hidden="true" className={tileIconClass}>
           {icon}
         </span>
-        <span className="w-full truncate text-center">{label}</span>
+        <span className={tileLabelClass[layout]}>{label}</span>
       </button>
     );
   }
@@ -440,34 +452,42 @@ export function Navbar() {
                 aria-hidden="true"
                 className="absolute -top-2 right-[9px] size-3.5 rotate-45 border-t border-l border-border bg-card"
               />
-              <nav aria-label="주 메뉴" className="relative grid grid-cols-3 gap-1 p-3">
-                {launcherLink("/titanic", "타이타닉", <Ship />)}
-                {launcherLink(
-                  "/saju",
-                  "재미사주",
-                  <span className="text-xl leading-none">☯︎</span>,
+              <nav aria-label="주 메뉴" className="relative p-3">
+                {user !== undefined && (
+                  <>
+                    {user
+                      ? launcherButton(
+                          "logout",
+                          loggingOut ? "로그아웃 중…" : "로그아웃",
+                          <span className={emojiClass}>🔓</span>,
+                          () => void handleLogout(),
+                          { disabled: loggingOut, layout: "row" },
+                        )
+                      : launcherLink(
+                          "/login",
+                          "로그인",
+                          <span className={emojiClass}>🔐</span>,
+                          "row",
+                        )}
+                    <Separator className="my-2" />
+                  </>
                 )}
-                {launcherButton(
-                  "intro",
-                  "서비스 소개",
-                  <Info />,
-                  () => {
-                    setShowIntro((prev) => !prev);
-                    setLauncherOpen(false);
-                  },
-                  { pressed: showIntro },
-                )}
-                {user && launcherLink("/chat", "채팅", <MessageCircle />)}
-                {user?.isAdmin && launcherLink("/admin", "관리자", <ShieldCheck />)}
-                {user
-                  ? launcherButton(
-                      "logout",
-                      loggingOut ? "로그아웃 중…" : "로그아웃",
-                      <LogOut />,
-                      () => void handleLogout(),
-                      { disabled: loggingOut },
-                    )
-                  : user !== undefined && launcherLink("/login", "로그인", <LogIn />)}
+                <div className="grid grid-cols-3 gap-1">
+                  {launcherLink("/feature", "피처작업", <span className={emojiClass}>🧩</span>)}
+                  {launcherLink("/saju", "재미사주", <span className={emojiClass}>☯︎</span>)}
+                  {launcherButton(
+                    "intro",
+                    "서비스 소개",
+                    <Info />,
+                    () => {
+                      setShowIntro((prev) => !prev);
+                      setLauncherOpen(false);
+                    },
+                    { pressed: showIntro },
+                  )}
+                  {user && launcherLink("/chat", "채팅", <MessageCircle />)}
+                  {user?.isAdmin && launcherLink("/admin", "관리자", <ShieldCheck />)}
+                </div>
               </nav>
             </div>
           )}

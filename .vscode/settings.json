@@ -8,5 +8,6 @@
         "strings": "off"
     },
     "editor.suggestOnTriggerCharacters": false,
-    "editor.tabCompletion": "off"
+    "editor.tabCompletion": "off",
+    "python.terminal.useEnvFile": true
 }

@@ -1,7 +1,13 @@
 import os
 import re
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# 저장소 루트의 saju/ 패키지를 backend/ 에서 `uvicorn main:app` 으로 실행할 때도 import 할 수 있게 합니다.
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 import httpx
 from dotenv import load_dotenv
@@ -9,6 +15,8 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from launcher.feature.controller.feature_controller import router as feature_router
+from saju.controller.saju_controller import router as saju_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 ENV_PATH = Path(__file__).with_name(".env")
@@ -42,6 +50,8 @@ PUBLIC_BACKEND_URL = os.getenv("PUBLIC_BACKEND_URL", "").strip().rstrip("/")
 COOKIE = "naebiseo_access"
 VISIT_COOKIE = "naebiseo_visited"
 KST = timezone(timedelta(hours=9))
+# Swagger UI(/docs)에서 직접 호출을 허용하는 읽기 전용 GET 경로
+SWAGGER_GET_PATHS = {"/titanic", "/saju/lunar-calendar"}
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
@@ -114,7 +124,7 @@ class Question(BaseModel):
 def require_frontend(request: Request):
     if (
         request.method == "GET"
-        and request.url.path == "/titanic"
+        and request.url.path in SWAGGER_GET_PATHS
         and request.headers.get("sec-fetch-site") == "same-origin"
     ):
         # Behind a proxy, use the configured public URL for the exact Referer check.
@@ -131,6 +141,7 @@ def require_frontend(request: Request):
 
 
 app.include_router(titanic_router, dependencies=[Depends(require_frontend)])
+app.include_router(saju_router, dependencies=[Depends(require_frontend)])
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):
@@ -166,6 +177,12 @@ async def current_user(naebiseo_access: str | None = Cookie(default=None)):
     if not result.is_success:
         raise HTTPException(401, "다시 로그인해 주세요.")
     return result.json()
+
+
+# 피처작업(파일 업로드)은 로그인한 사용자만 사용할 수 있습니다.
+app.include_router(
+    feature_router, dependencies=[Depends(require_frontend), Depends(current_user)]
+)
 
 
 def get_admin_emails() -> set[str]:
