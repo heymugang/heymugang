@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Ship, Sun } from "lucide-react";
+import {
+  Grip,
+  Info,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Moon,
+  ShieldCheck,
+  Ship,
+  Sun,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
@@ -219,14 +230,17 @@ export function Navbar() {
   }, [darkMode]);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [launcherOpen, setLauncherOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
   const [lastPathname, setLastPathname] = useState(pathname);
   const menuRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLDivElement>(null);
 
-  // Close the menu and intro panel whenever the route changes.
+  // Close the menu, launcher and intro panel whenever the route changes.
   if (lastPathname !== pathname) {
     setLastPathname(pathname);
     setMenuOpen(false);
+    setLauncherOpen(false);
     setShowIntro(false);
   }
 
@@ -244,15 +258,20 @@ export function Navbar() {
   }
 
   useEffect(() => {
-    if (!menuOpen && !showIntro) return;
+    if (!menuOpen && !launcherOpen && !showIntro) return;
     function handlePointerDown(event: MouseEvent) {
-      if (menuOpen && menuRef.current && !menuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (launcherOpen && launcherRef.current && !launcherRef.current.contains(target)) {
+        setLauncherOpen(false);
       }
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMenuOpen(false);
+        setLauncherOpen(false);
         setShowIntro(false);
       }
     }
@@ -262,7 +281,53 @@ export function Navbar() {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [menuOpen, showIntro]);
+  }, [menuOpen, launcherOpen, showIntro]);
+
+  const tileClass =
+    "group flex flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-xs font-medium text-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-[current=page]:bg-muted data-[active=true]:bg-muted";
+  const tileIconClass =
+    "flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-transform duration-200 group-hover:scale-110 dark:bg-input/30 [&_svg]:size-5";
+
+  function launcherLink(href: string, label: string, icon: ReactNode) {
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-current={pathname === href ? "page" : undefined}
+        onClick={() => setLauncherOpen(false)}
+        className={tileClass}
+      >
+        <span aria-hidden="true" className={tileIconClass}>
+          {icon}
+        </span>
+        <span className="w-full truncate text-center">{label}</span>
+      </Link>
+    );
+  }
+
+  function launcherButton(
+    key: string,
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    options: { pressed?: boolean; disabled?: boolean } = {},
+  ) {
+    return (
+      <button
+        key={key}
+        type="button"
+        data-active={options.pressed ? "true" : undefined}
+        disabled={options.disabled}
+        onClick={onClick}
+        className={tileClass}
+      >
+        <span aria-hidden="true" className={tileIconClass}>
+          {icon}
+        </span>
+        <span className="w-full truncate text-center">{label}</span>
+      </button>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between gap-3 bg-background/95 px-6 py-4 backdrop-blur-xs">
@@ -349,58 +414,64 @@ export function Navbar() {
             <Link href="/">홈</Link>
           </Button>
         )}
-        <Button asChild variant={pathname === "/titanic" ? "secondary" : "outline"}>
-          <Link href="/titanic">
-            <Ship aria-hidden="true" />
-            타이타닉
-          </Link>
-        </Button>
-        <Button
-          asChild
-          variant={pathname === "/saju" ? "secondary" : "outline"}
-          size="icon"
-        >
-          <Link
-            href="/saju"
-            aria-label="사주풀이"
-            aria-current={pathname === "/saju" ? "page" : undefined}
+        <div ref={launcherRef} className="relative">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="앱 런처"
+            title="앱 런처"
+            aria-haspopup="true"
+            aria-expanded={launcherOpen}
+            aria-controls="app-launcher-panel"
+            onClick={() => setLauncherOpen((prev) => !prev)}
           >
-            <span aria-hidden="true" className="text-xl leading-none">☯︎</span>
-          </Link>
-        </Button>
-        <Button
-          type="button"
-          variant={showIntro ? "secondary" : "outline"}
-          onClick={() => setShowIntro((prev) => !prev)}
-        >
-          서비스 소개
-        </Button>
-        {user ? (
-          <>
-            {user.isAdmin && (
-              <Button asChild variant={pathname === "/admin" ? "secondary" : "outline"}>
-                <Link href="/admin">관리자</Link>
-              </Button>
-            )}
-            <Button asChild variant={pathname === "/chat" ? "secondary" : "outline"}>
-              <Link href="/chat">채팅</Link>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleLogout}
-              disabled={loggingOut}
+            <Grip aria-hidden="true" />
+          </Button>
+
+          {launcherOpen && (
+            <div
+              id="app-launcher-panel"
+              role="region"
+              aria-label="앱 런처"
+              className="absolute top-full right-0 mt-3 w-72 max-w-[calc(100vw-3rem)] rounded-2xl border border-border bg-card shadow-lg animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150"
             >
-              {loggingOut ? "로그아웃 중…" : "로그아웃"}
-            </Button>
-          </>
-        ) : (
-          user !== undefined && (
-            <Button asChild variant={pathname === "/login" ? "secondary" : "outline"}>
-              <Link href="/login">login</Link>
-            </Button>
-          )
-        )}
+              <div
+                aria-hidden="true"
+                className="absolute -top-2 right-[9px] size-3.5 rotate-45 border-t border-l border-border bg-card"
+              />
+              <nav aria-label="주 메뉴" className="relative grid grid-cols-3 gap-1 p-3">
+                {launcherLink("/titanic", "타이타닉", <Ship />)}
+                {launcherLink(
+                  "/saju",
+                  "재미사주",
+                  <span className="text-xl leading-none">☯︎</span>,
+                )}
+                {launcherButton(
+                  "intro",
+                  "서비스 소개",
+                  <Info />,
+                  () => {
+                    setShowIntro((prev) => !prev);
+                    setLauncherOpen(false);
+                  },
+                  { pressed: showIntro },
+                )}
+                {user && launcherLink("/chat", "채팅", <MessageCircle />)}
+                {user?.isAdmin && launcherLink("/admin", "관리자", <ShieldCheck />)}
+                {user
+                  ? launcherButton(
+                      "logout",
+                      loggingOut ? "로그아웃 중…" : "로그아웃",
+                      <LogOut />,
+                      () => void handleLogout(),
+                      { disabled: loggingOut },
+                    )
+                  : user !== undefined && launcherLink("/login", "로그인", <LogIn />)}
+              </nav>
+            </div>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"
