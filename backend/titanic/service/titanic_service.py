@@ -1,38 +1,153 @@
-import csv
-import logging
 from pathlib import Path
+import csv
 
-from ..model.titanic_model import TitanicStats
+import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+from backend.titanic.model.titanic_model import TitanicModel, TitanicStats
+from backend.titanic.extract_service import read_train, read_csv
+
+from backend.titanic.strategy.learning_strategy import LearningStrategy
+from backend.titanic.strategy.decision_tree_strategy import DecisionTreeStrategy
+from backend.titanic.strategy.random_forest_strategy import RandomForestStrategy
+from backend.titanic.strategy.logistic_regression_strategy import LogisticRegressionStrategy
+from backend.titanic.strategy.naive_bayes_strategy import NaiveBayesStrategy
+from backend.titanic.strategy.svm_strategy import SVMStrategy
+from backend.titanic.strategy.xgboost_strategy import XGBoostStrategy
 
 
 class TitanicService:
-    def ctextra_train_data(self) -> list[dict[str, str]]:
-        with (DATA_DIR / "train.csv").open(encoding="utf-8", newline="") as train_file:
-            train_data = list(csv.DictReader(train_file))
+    """Context: organizes the workflow and delegates algorithms to strategies."""
 
-        logging.getLogger("uvicorn.error").info("train.csv rows: %d", len(train_data))
-        return train_data
+    FEATURE_COLUMNS = [
+        "Pclass", "Gender", "Title", "AgeGroup", "FareBand", "Embarked",
+    ]
+
+    def __init__(self):
+        self.train: pd.DataFrame | None = None
+        self.label: pd.Series | None = None
+        self.test: pd.DataFrame | None = None
+        self.test_ids: list[int] = []
+
+        self.strategy: LearningStrategy | None = None
+        self.estimator = None
+        self.predictions: list[int] | None = None
+
+        self.strategies = [
+            DecisionTreeStrategy(),
+            RandomForestStrategy(),
+            LogisticRegressionStrategy(),
+            NaiveBayesStrategy(),
+            SVMStrategy(),
+            XGBoostStrategy(),
+        ]
 
     def read_stats(self) -> TitanicStats:
-        train_data = self.ctextra_train_data()
-        train_count = len(train_data)
-        survivor_count = sum(row["Survived"] == "1" for row in train_data)
-        with (DATA_DIR / "test.csv").open(encoding="utf-8", newline="") as test_file:
-            test_count = sum(1 for _ in csv.DictReader(test_file))
+        train_rows = read_train()
+        train_count = len(train_rows)
+        survivor_count = sum(row["Survived"] == "1" for row in train_rows)
+        test_count = len(read_csv("test.csv"))
 
         # 응답 키 ↔ 프론트 매핑: frontend/components/titanic-content.tsx 의 DATA_SUMMARY key 와 1:1
-        summary = {
-            "train_count": train_count,
-            "test_count": test_count,
-            "survivor_count": survivor_count,
-            "survival_rate": 100 * survivor_count / train_count if train_count else 0.0,
+        return TitanicStats(
+            train_count=train_count,
+            test_count=test_count,
+            survivor_count=survivor_count,
+            survival_rate=100 * survivor_count / train_count if train_count else 0.0,
+        )
+
+    @staticmethod
+    def encode_row(row: dict[str, str]) -> dict[str, int]:
+        return TitanicModel.from_row(row).to_features()
+
+    def preprocess(self) -> None:
+        """Load CSV files and encode each passenger."""
+        train_rows = read_train()
+        test_rows = read_csv("test.csv")
+
+        train = pd.DataFrame(
+            [self.encode_row(row) for row in train_rows],
+            columns=self.FEATURE_COLUMNS,
+        )
+        test = pd.DataFrame(
+            [self.encode_row(row) for row in test_rows],
+            columns=self.FEATURE_COLUMNS,
+        )
+        label = pd.Series(
+            [int(row["Survived"]) for row in train_rows],
+            name="Survived",
+        )
+        test_ids = [int(row["PassengerId"]) for row in test_rows]
+
+        self.train, self.test, self.label, self.test_ids = (
+            train, test, label, test_ids
+        )
+        self.estimator = None
+        self.predictions = None
+
+    def modeling(self, strategy: LearningStrategy) -> None:
+        """Select or replace the learning strategy."""
+        self.strategy = strategy
+        self.estimator = None
+        self.predictions = None
+
+    def learning(
+        self, strategy: LearningStrategy | None = None
+    ) -> dict[str, float]:
+        """Evaluate one strategy, or all six if none has been selected."""
+        self._require_preprocessed()
+
+        selected = strategy if strategy is not None else self.strategy
+        strategies = [selected] if selected is not None else self.strategies
+
+        return {
+            strategy.name: float(strategy.execute(self.train, self.label))
+            for strategy in strategies
         }
-        logging.getLogger("uvicorn.error").info("Titanic data summary: %s", summary)
-        return TitanicStats(**summary)
 
+    def postprocessing(
+        self, strategy: LearningStrategy | None = None
+    ) -> list[int]:
+        """Fit the selected strategy on the full train set and predict."""
+        self._require_preprocessed()
 
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    TitanicService().ctextra_train_data()
+        selected = strategy if strategy is not None else self.strategy
+        if selected is None:
+            raise RuntimeError("modeling()으로 학습 전략을 먼저 선택하세요.")
+
+        estimator = selected.create_pipeline()
+        estimator.fit(self.train, self.label)
+        predictions = [int(value) for value in estimator.predict(self.test)]
+
+        self.strategy = selected
+        self.estimator = estimator
+        self.predictions = predictions
+
+        return predictions
+
+    def submit(
+        self, output_path: str | Path | None = None
+    ) -> list[dict[str, int]]:
+        """Return Kaggle submission data; optionally save it to a local CSV."""
+        if self.predictions is None:
+            raise RuntimeError("postprocessing()을 먼저 실행하세요.")
+
+        rows = [
+            {"PassengerId": passenger_id, "Survived": survived}
+            for passenger_id, survived in zip(self.test_ids, self.predictions)
+        ]
+
+        if output_path is not None:
+            with Path(output_path).open(
+                "w", encoding="utf-8", newline=""
+            ) as file:
+                writer = csv.DictWriter(
+                    file, fieldnames=["PassengerId", "Survived"]
+                )
+                writer.writeheader()
+                writer.writerows(rows)
+
+        return rows
+
+    def _require_preprocessed(self) -> None:
+        if self.train is None or self.test is None or self.label is None:
+            raise RuntimeError("preprocess()를 먼저 실행하세요.")
