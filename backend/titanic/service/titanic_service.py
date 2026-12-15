@@ -12,6 +12,7 @@ from backend.titanic.strategy.random_forest_strategy import RandomForestStrategy
 from backend.titanic.strategy.logistic_regression_strategy import LogisticRegressionStrategy
 from backend.titanic.strategy.naive_bayes_strategy import NaiveBayesStrategy
 from backend.titanic.strategy.svm_strategy import SVMStrategy
+from backend.titanic.strategy.knn_strategy import KNNStrategy
 from backend.titanic.strategy.xgboost_strategy import XGBoostStrategy
 
 
@@ -38,6 +39,7 @@ class TitanicService:
             LogisticRegressionStrategy(),
             NaiveBayesStrategy(),
             SVMStrategy(),
+            KNNStrategy(),
             XGBoostStrategy(),
         ]
 
@@ -93,7 +95,7 @@ class TitanicService:
     def learning(
         self, strategy: LearningStrategy | None = None
     ) -> dict[str, float]:
-        """Evaluate one strategy, or all six if none has been selected."""
+        """Evaluate one strategy, or all seven if none has been selected."""
         self._require_preprocessed()
 
         selected = strategy if strategy is not None else self.strategy
