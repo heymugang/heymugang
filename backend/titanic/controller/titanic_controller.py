@@ -1,6 +1,9 @@
 from fastapi import APIRouter
 
-from ..model.titanic_model import TitanicLearning, TitanicStats
+from ..model.titanic_model import (
+    TitanicLearning, TitanicPredictRequest, TitanicPrediction, TitanicStats,
+)
+from ..service.predict_service import PredictService
 from ..service.titanic_service import TitanicService
 
 
@@ -15,3 +18,8 @@ def read_stats() -> TitanicStats:
 @router.get("/titanic/learning")
 def read_learning() -> TitanicLearning:
     return TitanicService().read_learning()
+
+
+@router.post("/titanic/predict")
+def predict(data: TitanicPredictRequest) -> TitanicPrediction:
+    return PredictService().predict(data)

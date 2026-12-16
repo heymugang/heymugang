@@ -1,0 +1,17 @@
+from fastapi import APIRouter
+
+from ..model.{{name}}_model import {{Name}}Request, {{Name}}Result, {{Name}}Summary
+from ..service.{{name}}_service import {{Name}}Service
+
+# Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답 반환만 합니다.
+router = APIRouter(prefix="/{{path}}", tags=["{{name}}"])
+
+
+@router.get("")
+def read_summary() -> {{Name}}Summary:
+    return {{Name}}Service().read_summary()
+
+
+@router.post("")
+def create(data: {{Name}}Request) -> {{Name}}Result:
+    return {{Name}}Service().create(data)

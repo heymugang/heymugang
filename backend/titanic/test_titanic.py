@@ -1,5 +1,8 @@
 import pytest
+from pydantic import ValidationError
 
+from backend.titanic.model.titanic_model import TitanicPredictRequest
+from backend.titanic.service.predict_service import PredictService
 from backend.titanic.service.titanic_service import TitanicService
 from backend.titanic.strategy.decision_tree_strategy import DecisionTreeStrategy
 from backend.titanic.strategy.logistic_regression_strategy import LogisticRegressionStrategy
@@ -120,3 +123,65 @@ class TestTitanic:
         # 전체 학습 데이터 정확도가 교차검증 점수 근처 이상이어야 합니다(과소적합 방지 확인).
         train_accuracy = service.estimator.score(service.train, service.label)
         assert train_accuracy >= self.scores[best_name] - 0.05
+
+
+# 생존 예측(POST /titanic/predict): 입력 3개 → 피처 한 행 → 교차검증 최고 전략으로 예측
+class TestPredict:
+    @classmethod
+    def setup_class(cls):
+        service = TitanicService()
+        service.preprocess()
+        cls.train = service.train
+
+    def features(self, gender: str, age: float, pclass: int) -> dict[str, int]:
+        request = TitanicPredictRequest(gender=gender, age=age, pclass=pclass)
+        frame = PredictService.to_features(request, self.train)
+        assert list(frame.columns) == TitanicService.FEATURE_COLUMNS
+        assert len(frame) == 1
+        return frame.iloc[0].to_dict()
+
+    def test_to_features_maps_inputs(self):
+        row = self.features("female", 30, 2)
+        assert row["Gender"] == 1
+        assert row["Pclass"] == 2
+        assert row["AgeGroup"] == 1
+
+    def test_to_features_imputes_from_train(self):
+        # 남자 아이는 Master(4), 1등석 운임 구간은 최상위(3), 승선 항구는 S(0)
+        row = self.features("male", 5, 1)
+        assert row["Title"] == 4
+        assert row["FareBand"] == 3
+        assert row["Embarked"] == 0
+
+    def test_to_features_falls_back_to_gender_title(self):
+        # train 에 64세 초과 여성이 없어 같은 성별 최빈 호칭으로 채웁니다.
+        female = self.train[self.train["Gender"] == 1]
+        row = self.features("female", 70, 1)
+        assert row["AgeGroup"] == 4
+        assert row["Title"] == int(female["Title"].mode()[0])
+
+    def test_request_validation(self):
+        with pytest.raises(ValidationError):
+            TitanicPredictRequest(gender="male", age=30, pclass=4)
+        with pytest.raises(ValidationError):
+            TitanicPredictRequest(gender="unknown", age=30, pclass=1)
+        with pytest.raises(ValidationError):
+            TitanicPredictRequest(gender="male", age=-1, pclass=1)
+
+    def test_predict_uses_best_strategy(self):
+        result = PredictService().predict(
+            TitanicPredictRequest(gender="female", age=30, pclass=1)
+        )
+        scores = TitanicService()
+        scores.preprocess()
+        best = max(scores.learning().items(), key=lambda item: item[1])
+
+        assert result.survived in (0, 1)
+        assert result.strategy.name == best[0]
+        assert result.strategy.accuracy == pytest.approx(best[1])
+
+    def test_predict_follows_known_patterns(self):
+        # 1등석 성인 여성은 생존, 3등석 성인 남성은 사망으로 예측되어야 합니다.
+        service = PredictService()
+        assert service.predict(TitanicPredictRequest(gender="female", age=30, pclass=1)).survived == 1
+        assert service.predict(TitanicPredictRequest(gender="male", age=30, pclass=3)).survived == 0

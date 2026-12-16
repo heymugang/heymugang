@@ -9,6 +9,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from cctv.controller.cctv_controller import router as cctv_router
 from launcher.feature.controller.feature_controller import router as feature_router
 from saju.controller.saju_controller import router as saju_router
 from titanic.controller.titanic_controller import router as titanic_router
@@ -136,6 +137,7 @@ def require_frontend(request: Request):
 
 app.include_router(titanic_router, dependencies=[Depends(require_frontend)])
 app.include_router(saju_router, dependencies=[Depends(require_frontend)])
+app.include_router(cctv_router, dependencies=[Depends(require_frontend)])
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):

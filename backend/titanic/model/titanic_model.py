@@ -1,6 +1,6 @@
-from typing import ClassVar
+from typing import ClassVar, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # GET /titanic 응답 스키마: 필드명이 frontend/components/titanic-content.tsx 의 TitanicStats·DATA_SUMMARY key 와 같아야 합니다.
@@ -20,6 +20,19 @@ class StrategyAccuracy(BaseModel):
 class TitanicLearning(BaseModel):
     baseline_accuracy: float  # 다수 클래스(사망)만 예측했을 때의 정확도(0~1)
     scores: list[StrategyAccuracy]  # 정확도 내림차순
+
+
+# POST /titanic/predict 요청·응답 스키마: frontend/components/titanic-content.tsx 의 같은 이름 타입과 키가 같아야 합니다.
+# 필드명은 Passenger 와 같습니다(gender, age, pclass, survived).
+class TitanicPredictRequest(BaseModel):
+    gender: Literal["male", "female"]
+    age: float = Field(ge=0, le=100)
+    pclass: Literal[1, 2, 3]
+
+
+class TitanicPrediction(BaseModel):
+    survived: int  # 0 = 사망, 1 = 생존
+    strategy: StrategyAccuracy  # 예측에 쓴 교차검증 최고 전략과 그 정확도
 
 
 # train.csv / test.csv 한 행(승객) 스키마: CSV 컬럼을 snake_case 로 바꾸고 Sex 는 gender 로 씁니다.
@@ -79,8 +92,12 @@ class TitanicModel(Passenger):
         return title if title in self.TITLE_CODES else "Rare"
 
     def age_group(self) -> int:
-        # 16살 단위 5구간: 0~16 / ~32 / ~48 / ~64 / 64 초과
         age = self.age if self.age is not None else self.AGE_MEDIAN
+        return self.to_age_group(age)
+
+    @staticmethod
+    def to_age_group(age: float) -> int:
+        # 16살 단위 5구간: 0~16 / ~32 / ~48 / ~64 / 64 초과
         for group, upper in enumerate((16, 32, 48, 64)):
             if age <= upper:
                 return group

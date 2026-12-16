@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Menu, Ship, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 
 const PROJECT_STEPS = [
   { number: "01", title: "데이터 탐색", id: "exploration" },
@@ -29,6 +30,21 @@ type StrategyAccuracy = {
 type TitanicLearning = {
   baseline_accuracy: number;
   scores: StrategyAccuracy[];
+};
+
+// POST /titanic/predict 요청·응답 타입: backend/titanic/model/titanic_model.py 의 같은 이름 모델과 키가 같아야 합니다.
+type Gender = "male" | "female";
+type Pclass = 1 | 2 | 3;
+
+type TitanicPredictRequest = {
+  gender: Gender;
+  age: number;
+  pclass: Pclass;
+};
+
+type TitanicPrediction = {
+  survived: number;
+  strategy: StrategyAccuracy;
 };
 
 const formatPercent = (ratio: number) => `${(ratio * 100).toFixed(1)}%`;
@@ -197,9 +213,118 @@ export function TitanicContent() {
       </div>
 
       <div id="titanic-step-prediction" hidden={current.id !== "prediction"}>
-        <PendingStep />
+        <SurvivalPrediction />
       </div>
     </section>
+  );
+}
+
+function SurvivalPrediction() {
+  const [gender, setGender] = useState<Gender>("female");
+  const [age, setAge] = useState("25");
+  const [pclass, setPclass] = useState<Pclass>(1);
+  const [prediction, setPrediction] = useState<TitanicPrediction | null>(null);
+  const [predicting, setPredicting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function predictSurvival(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const request: TitanicPredictRequest = { gender, age: Number(age), pclass };
+    setPredicting(true);
+    setError(null);
+    setPrediction(null);
+    try {
+      setPrediction(await api<TitanicPrediction>("/titanic/predict", request));
+    } catch (caught) {
+      setError(caught instanceof ApiError && caught.status === 422 ? "입력값을 확인해 주세요." : "생존 예측에 실패했습니다.");
+    } finally {
+      setPredicting(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={predictSurvival} className="grid content-start gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+        <div>
+          <h3 className="font-semibold">나의 생존 가능성 예측</h3>
+          <p className="mt-1 text-xs text-muted-foreground">내가 타이타닉에 탑승했다면?</p>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="titanic-gender">성별</Label>
+          <select
+            id="titanic-gender"
+            value={gender}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "male" || value === "female") setGender(value);
+            }}
+            className={selectClass}
+          >
+            <option value="female">여성</option>
+            <option value="male">남성</option>
+          </select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="titanic-age">나이</Label>
+          <Input
+            id="titanic-age"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={100}
+            required
+            value={age}
+            onChange={(event) => setAge(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="titanic-pclass">객실 등급</Label>
+          <select
+            id="titanic-pclass"
+            value={pclass}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (value === 1 || value === 2 || value === 3) setPclass(value);
+            }}
+            className={selectClass}
+          >
+            <option value={1}>1등석</option>
+            <option value={2}>2등석</option>
+            <option value={3}>3등석</option>
+          </select>
+        </div>
+        <Button type="submit" disabled={predicting}>
+          {predicting ? "예측하는 중…" : "생존 예측하기"}
+        </Button>
+      </form>
+
+      <div className="grid content-start gap-3">
+        <output
+          aria-live="polite"
+          className="grid min-h-32 place-content-center gap-1 rounded-xl border border-border bg-card p-4 text-center"
+        >
+          {error ? (
+            <span role="alert" className="text-sm text-destructive">{error}</span>
+          ) : prediction ? (
+            <>
+              <span className="text-sm text-muted-foreground">예측 결과</span>
+              <strong className="text-2xl">{prediction.survived === 1 ? "생존" : "사망"}</strong>
+              <span className="text-xs text-muted-foreground">
+                {prediction.strategy.name} 모델 · 교차검증 정확도 {formatPercent(prediction.strategy.accuracy)}
+              </span>
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {predicting ? "7개 알고리즘을 비교해 최고 모델로 예측하는 중입니다…" : "정보를 입력하고 생존 예측하기를 눌러 주세요."}
+            </span>
+          )}
+        </output>
+        <p className="text-xs text-muted-foreground">
+          교차검증 정확도가 가장 높은 알고리즘을 학습 데이터 전체로 학습해 예측합니다. 입력하지 않는 호칭·운임 구간·승선 항구는
+          학습 데이터에서 같은 성별·나이대와 같은 객실 등급의 가장 흔한 값으로 채웁니다.
+        </p>
+      </div>
+    </div>
   );
 }
 

@@ -31,7 +31,8 @@ paths:
 | 학습 + 예측 | `TitanicService.postprocessing()`. train 전체로 fit한 뒤 test를 predict합니다 |
 | 후처리 | `TitanicService.submit()`. `{"PassengerId", "Survived"}` 행을 만들고 선택적으로 CSV로 저장합니다 |
 | 전략 기반 / 구현 | `strategy/learning_strategy.py` / `strategy/*_strategy.py`. 학습·예측은 파이프라인을 반환(`create_pipeline()`)해 Service가 실행하고, 평가는 전략이 직접 실행(`execute()`)합니다 |
-| 진입점 | `controller/titanic_controller.py`. `GET /titanic`은 데이터 통계 `TitanicStats`, `GET /titanic/learning`은 `TitanicService.read_learning()`이 조립한 `TitanicLearning`(기준선 + 전략별 교차검증 정확도, 내림차순)을 돌려줍니다. 캐시 없이 요청마다 계산합니다 |
+| 단건 예측 | `service/predict_service.py`의 `PredictService.predict()`. `preprocess() → learning() → postprocessing(최고 전략)`을 그대로 쓴 뒤 `to_features()`로 만든 한 행을 예측합니다 |
+| 진입점 | `controller/titanic_controller.py`. `GET /titanic`은 데이터 통계 `TitanicStats`, `GET /titanic/learning`은 `TitanicService.read_learning()`이 조립한 `TitanicLearning`(기준선 + 전략별 교차검증 정확도, 내림차순), `POST /titanic/predict`는 `TitanicPrediction`(`survived` 0/1 + 사용한 전략과 정확도)을 돌려줍니다. 캐시 없이 요청마다 계산합니다 |
 
 - 전략을 고르는 순서: 인자로 넘긴 전략 → `modeling()`에서 고른 전략 순서로 씁니다. `learning()`은 둘 다 없으면 등록된 전략 전체를 평가하고, `postprocessing()`은 예외를 냅니다.
 - 메서드 이름이 공통 책임 이름과 달라도 이름을 바꾸지 않고, 이 대응표로 연결합니다.
@@ -48,6 +49,11 @@ paths:
 | AgeGroup | 16살 단위 5구간(0~4). 결측값은 28.0 | 순서형 |
 | FareBand | 경계 7.91 / 14.454 / 31.0 기준 4구간(0~3). 결측값은 14.4542 | 순서형 |
 | Embarked | S=0, C=1, Q=2. 결측값은 S | 명목형 |
+
+- 단건 예측 입력은 성별·나이·객실 등급 3개뿐입니다(`TitanicPredictRequest`). 나머지 피처는 예측 시점에 **train**에서만 구한 최빈값으로 채웁니다(MUST, 상수로 박지 않음).
+  - Title: 같은 성별·AgeGroup의 최빈값. 그 구간에 train 승객이 없으면(예: 64세 초과 여성) 같은 성별의 최빈값
+  - FareBand: 같은 Pclass의 최빈값. 전체 중앙값 운임을 쓰면 1등석도 낮은 구간에 들어가기 때문입니다
+  - Embarked: 전체 최빈값(S)
 
 ## 4. 전략과 평가 구성
 
