@@ -7,3 +7,4 @@ pandas
 seaborn
 xgboost-cpu
 pytest
+openpyxl
