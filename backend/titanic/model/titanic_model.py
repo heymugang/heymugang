@@ -11,6 +11,17 @@ class TitanicStats(BaseModel):
     survival_rate: float
 
 
+# GET /titanic/learning 응답 스키마: frontend/components/titanic-content.tsx 의 TitanicLearning 타입과 키가 같아야 합니다.
+class StrategyAccuracy(BaseModel):
+    name: str
+    accuracy: float  # 층화 5-fold 교차검증 평균 정확도(0~1). 모델 선택용 점수입니다.
+
+
+class TitanicLearning(BaseModel):
+    baseline_accuracy: float  # 다수 클래스(사망)만 예측했을 때의 정확도(0~1)
+    scores: list[StrategyAccuracy]  # 정확도 내림차순
+
+
 # train.csv / test.csv 한 행(승객) 스키마: CSV 컬럼을 snake_case 로 바꾸고 Sex 는 gender 로 씁니다.
 # test.csv 에는 Survived 가 없고, Age·Cabin·Embarked 는 빈 값이 있어 None 을 허용합니다.
 class Passenger(BaseModel):

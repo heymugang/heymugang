@@ -1,11 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Ship } from "lucide-react";
+import { Menu, Ship, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 
-const stages = ["데이터 탐색", "전처리", "모델 학습", "생존 예측"];
+const PROJECT_STEPS = [
+  { number: "01", title: "데이터 탐색", id: "exploration" },
+  { number: "02", title: "데이터 진단 및 전처리", id: "diagnosis" },
+  { number: "03", title: "전처리 결과", id: "results" },
+  { number: "04", title: "모델 학습", id: "model" },
+  { number: "05", title: "생존 예측", id: "prediction" },
+] as const;
+type Step = (typeof PROJECT_STEPS)[number];
+
+const CONTENTS = [
+  { title: "데이터 준비", steps: PROJECT_STEPS.slice(0, 3) },
+  { title: "모델 학습과 예측", steps: PROJECT_STEPS.slice(3) },
+];
+
+// GET /titanic/learning 응답 타입: backend/titanic/model/titanic_model.py 의 TitanicLearning 과 키가 같아야 합니다.
+type StrategyAccuracy = {
+  name: string;
+  accuracy: number;
+};
+
+type TitanicLearning = {
+  baseline_accuracy: number;
+  scores: StrategyAccuracy[];
+};
+
+const formatPercent = (ratio: number) => `${(ratio * 100).toFixed(1)}%`;
 
 // GET /titanic 응답 타입: backend/titanic/model/titanic_model.py 의 TitanicStats 와 키가 같아야 합니다.
 type TitanicStats = {
@@ -54,6 +80,16 @@ const selectClass = "h-9 w-full rounded-md border border-input bg-background px-
 export function TitanicContent() {
   const [stats, setStats] = useState<TitanicStats | null>(null);
   const [statsError, setStatsError] = useState(false);
+  const [current, setCurrent] = useState<Step>(PROJECT_STEPS[0]);
+  const [contentsOpen, setContentsOpen] = useState(false);
+  // 교차검증은 백엔드 계산이 길어서 04 단계를 처음 열 때 요청하고, 이후에는 결과를 유지합니다.
+  const [modelVisited, setModelVisited] = useState(false);
+  const ContentsIcon = contentsOpen ? X : Menu;
+
+  function selectStep(step: Step) {
+    setCurrent(step);
+    if (step.id === "model") setModelVisited(true);
+  }
 
   useEffect(() => {
     let active = true;
@@ -85,27 +121,174 @@ export function TitanicContent() {
         <span className="rounded-full bg-muted px-2 py-1 text-xs text-secondary-foreground">실습 프로젝트 01</span>
       </header>
 
-      <ol className="my-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground sm:grid-cols-4 sm:text-sm">
-        {stages.map((stage, index) => (
-          <li key={stage}>{index + 1}. {stage}</li>
-        ))}
-      </ol>
+      <div className="mt-4 flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={contentsOpen}
+          aria-controls="titanic-contents"
+          onClick={() => setContentsOpen(!contentsOpen)}
+        >
+          <ContentsIcon aria-hidden="true" />
+          {contentsOpen ? "목차 닫기" : "목차 보기"}
+        </Button>
+      </div>
+      <nav
+        id="titanic-contents"
+        aria-label="타이타닉 목차"
+        hidden={!contentsOpen}
+        className="mt-3 rounded-xl border border-border bg-card p-3"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {CONTENTS.map(({ title, steps }) => (
+            <div key={title}>
+              <p className="mb-2 px-2 text-sm font-semibold">{title}</p>
+              <ol>
+                {steps.map((step) => (
+                  <li key={step.id}>
+                    <button
+                      type="button"
+                      aria-current={current.id === step.id ? "step" : undefined}
+                      aria-controls={`titanic-step-${step.id}`}
+                      onClick={() => selectStep(step)}
+                      className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=step]:bg-muted aria-[current=step]:font-semibold aria-[current=step]:text-foreground"
+                    >
+                      <span className="tabular-nums">{step.number}</span>
+                      {step.title}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </nav>
 
-      {statsError && <p role="alert" className="mb-2 text-sm text-destructive">데이터 요약을 불러오지 못했습니다.</p>}
-      {!stats && !statsError && <p role="status" className="sr-only">데이터 요약을 불러오는 중입니다.</p>}
-      <dl aria-busy={!stats && !statsError} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {DATA_SUMMARY.map(({ label, key, unit, digits }) => (
-          <div key={key} className="rounded-xl border border-border bg-card p-3">
-            <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
-            <dd className="mt-1 text-lg font-bold tabular-nums">
-              {stats ? `${digits === undefined ? stats[key] : stats[key].toFixed(digits)}${unit}` : "—"}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <h2 className="mt-5 mb-3 text-base font-bold">
+        <span className="tabular-nums">{current.number}</span> {current.title}
+      </h2>
 
-      <FeatureEngineering />
+      {/* 단계를 오가도 입력 상태가 유지되도록 콘텐츠는 hidden 으로만 전환합니다. */}
+      <div id="titanic-step-exploration" hidden={current.id !== "exploration"}>
+        {statsError && <p role="alert" className="mb-2 text-sm text-destructive">데이터 요약을 불러오지 못했습니다.</p>}
+        {!stats && !statsError && <p role="status" className="sr-only">데이터 요약을 불러오는 중입니다.</p>}
+        <dl aria-busy={!stats && !statsError} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {DATA_SUMMARY.map(({ label, key, unit, digits }) => (
+            <div key={key} className="rounded-xl border border-border bg-card p-3">
+              <dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
+              <dd className="mt-1 text-lg font-bold tabular-nums">
+                {stats ? `${digits === undefined ? stats[key] : stats[key].toFixed(digits)}${unit}` : "—"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div id="titanic-step-diagnosis" hidden={current.id !== "diagnosis"}>
+        <FeatureEngineering />
+      </div>
+
+      <div id="titanic-step-results" hidden={current.id !== "results"}>
+        <PendingStep />
+      </div>
+
+      <div id="titanic-step-model" hidden={current.id !== "model"}>
+        {modelVisited && <ModelAccuracy />}
+      </div>
+
+      <div id="titanic-step-prediction" hidden={current.id !== "prediction"}>
+        <PendingStep />
+      </div>
     </section>
+  );
+}
+
+function PendingStep() {
+  return (
+    <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      이 단계는 백엔드 기능이 연결되면 표시됩니다.
+    </p>
+  );
+}
+
+function ModelAccuracy() {
+  const [learning, setLearning] = useState<TitanicLearning | null>(null);
+  const [learningError, setLearningError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLearning() {
+      try {
+        const payload = await api<TitanicLearning>("/titanic/learning");
+        if (active) setLearning(payload);
+      } catch {
+        if (active) setLearningError(true);
+      }
+    }
+
+    void loadLearning();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (learningError) {
+    return <p role="alert" className="text-sm text-destructive">알고리즘별 정확도를 불러오지 못했습니다.</p>;
+  }
+  if (!learning) {
+    return (
+      <p role="status" className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+        7개 알고리즘을 교차검증하는 중입니다…
+      </p>
+    );
+  }
+
+  const baseline = learning.baseline_accuracy;
+
+  return (
+    <figure className="rounded-xl border border-border bg-card p-4">
+      <figcaption>
+        <h3 className="font-semibold">알고리즘별 정확도</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          학습 데이터 층화 5-fold 교차검증 평균 정확도입니다. 모델 선택용 점수로, 새 데이터에 대한 성능 추정치가 아닙니다.
+        </p>
+      </figcaption>
+
+      <ul aria-label="알고리즘별 교차검증 정확도" className="mt-4 space-y-2.5">
+        {learning.scores.map(({ name, accuracy }) => (
+          <li
+            key={name}
+            title={`${name} · 정확도 ${formatPercent(accuracy)} · 기준선 대비 +${((accuracy - baseline) * 100).toFixed(1)}%p`}
+            className="grid grid-cols-[7.5rem_1fr_3.5rem] items-center gap-3 text-sm sm:grid-cols-[10rem_1fr_4rem]"
+          >
+            <span className="truncate">{name}</span>
+            <div aria-hidden="true" className="relative h-3 rounded-r bg-muted">
+              <div className="h-full rounded-r bg-foreground" style={{ width: `${accuracy * 100}%` }} />
+              <div
+                className="absolute -top-1 -bottom-1 border-l-2 border-dashed border-muted-foreground"
+                style={{ left: `${baseline * 100}%` }}
+              />
+            </div>
+            <span className="text-right font-medium tabular-nums">{formatPercent(accuracy)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div aria-hidden="true" className="mt-2 grid grid-cols-[7.5rem_1fr_3.5rem] gap-3 text-xs text-muted-foreground sm:grid-cols-[10rem_1fr_4rem]">
+        <span />
+        <div className="flex justify-between tabular-nums">
+          <span>0%</span>
+          <span>50%</span>
+          <span>100%</span>
+        </div>
+        <span />
+      </div>
+
+      <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <span aria-hidden="true" className="inline-block h-3 border-l-2 border-dashed border-muted-foreground" />
+        기준선 {formatPercent(baseline)}: 모든 승객을 사망으로 예측했을 때의 정확도
+      </p>
+    </figure>
   );
 }
 

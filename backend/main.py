@@ -45,7 +45,7 @@ COOKIE = "naebiseo_access"
 VISIT_COOKIE = "naebiseo_visited"
 KST = timezone(timedelta(hours=9))
 # Swagger UI(/docs)에서 직접 호출을 허용하는 읽기 전용 GET 경로
-SWAGGER_GET_PATHS = {"/titanic", "/saju/lunar-calendar"}
+SWAGGER_GET_PATHS = {"/titanic", "/titanic/learning", "/saju/lunar-calendar"}
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,

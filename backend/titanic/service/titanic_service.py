@@ -3,7 +3,9 @@ import csv
 
 import pandas as pd
 
-from ..model.titanic_model import TitanicModel, TitanicStats
+from ..model.titanic_model import (
+    StrategyAccuracy, TitanicLearning, TitanicModel, TitanicStats,
+)
 from ..extract_service import read_train, read_csv
 
 from ..strategy.learning_strategy import LearningStrategy
@@ -55,6 +57,22 @@ class TitanicService:
             test_count=test_count,
             survivor_count=survivor_count,
             survival_rate=100 * survivor_count / train_count if train_count else 0.0,
+        )
+
+    def read_learning(self) -> TitanicLearning:
+        """Evaluate every registered strategy and report it with the baseline."""
+        self.preprocess()
+        scores = self.learning()
+        survival_ratio = float(self.label.mean())
+
+        return TitanicLearning(
+            baseline_accuracy=max(survival_ratio, 1 - survival_ratio),
+            scores=[
+                StrategyAccuracy(name=name, accuracy=accuracy)
+                for name, accuracy in sorted(
+                    scores.items(), key=lambda item: item[1], reverse=True
+                )
+            ],
         )
 
     @staticmethod
