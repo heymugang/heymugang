@@ -1,13 +1,7 @@
 import os
 import re
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
-# 저장소 루트의 saju/ 패키지를 backend/ 에서 `uvicorn main:app` 으로 실행할 때도 import 할 수 있게 합니다.
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.append(str(REPO_ROOT))
 
 import httpx
 from dotenv import load_dotenv

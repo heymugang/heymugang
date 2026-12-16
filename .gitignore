@@ -12,4 +12,4 @@ vault/
 
 # 사용자 업로드 파일 및 로컬 생성 데이터
 backend/launcher/feature/data/
-saju/data/
+backend/saju/data/

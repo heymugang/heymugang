@@ -3,17 +3,17 @@ import csv
 
 import pandas as pd
 
-from backend.titanic.model.titanic_model import TitanicModel, TitanicStats
-from backend.titanic.extract_service import read_train, read_csv
+from ..model.titanic_model import TitanicModel, TitanicStats
+from ..extract_service import read_train, read_csv
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
-from backend.titanic.strategy.decision_tree_strategy import DecisionTreeStrategy
-from backend.titanic.strategy.random_forest_strategy import RandomForestStrategy
-from backend.titanic.strategy.logistic_regression_strategy import LogisticRegressionStrategy
-from backend.titanic.strategy.naive_bayes_strategy import NaiveBayesStrategy
-from backend.titanic.strategy.svm_strategy import SVMStrategy
-from backend.titanic.strategy.knn_strategy import KNNStrategy
-from backend.titanic.strategy.xgboost_strategy import XGBoostStrategy
+from ..strategy.learning_strategy import LearningStrategy
+from ..strategy.decision_tree_strategy import DecisionTreeStrategy
+from ..strategy.random_forest_strategy import RandomForestStrategy
+from ..strategy.logistic_regression_strategy import LogisticRegressionStrategy
+from ..strategy.naive_bayes_strategy import NaiveBayesStrategy
+from ..strategy.svm_strategy import SVMStrategy
+from ..strategy.knn_strategy import KNNStrategy
+from ..strategy.xgboost_strategy import XGBoostStrategy
 
 
 class TitanicService:
