@@ -25,7 +25,7 @@
   - 저장소: https://github.com/southkorea/seoul-maps
 - 라이선스: seoul-maps README의 License 항목에 "Apache v2.0"으로 표기(저장소에 별도 LICENSE 파일은 없음). 원천 KOSTAT 데이터는 southkorea-maps README에 "Free to share or remix"로 표기
 - 받은 날: 2026-12-18 · MD5 `2ec8ca9589fc79e4add6e98558f6449a` · 원본 그대로 사용(무변경)
-- 참고: 2013년 경계이지만 서울시 25개 자치구 체계는 1995년 이후 바뀌지 않았습니다. 배경 지도는 OpenStreetMap 타일(© OpenStreetMap contributors, ODbL)을 씁니다.
+- 참고: 2013년 경계이지만 서울시 25개 자치구 체계는 1995년 이후 바뀌지 않았습니다. 배경은 단색이며, OpenStreetMap 타일(© OpenStreetMap contributors, ODbL)은 정책상 Referer 를 보낼 수 있는 환경에서만 씁니다(`backend/cctv/README.md` 08 참고).
 
 ## crime_in_seoul.csv
 - 컬럼: `구분`(경찰서), `죄종`, `발생검거`, `건수` — 310행 = 경찰서 31개 × 5대 범죄 × 발생/검거

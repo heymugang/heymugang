@@ -15,7 +15,7 @@ const FOLDERS = [
   { name: "service", role: "흐름 조율, 전처리, 지표 분석, 알고리즘 실행, 지도 생성", files: "cctv_service.py · analysis_service.py · allocation_service.py · preprocess_service.py · map_service.py" },
   { name: "builder", role: "배분 조건 구성", files: "allocation_builder.py" },
   { name: "strategy", role: "배분 알고리즘 5종", files: "equal · proportional · weighted · greedy · integer_programming" },
-  { name: "handler", role: "배분 결과 검증 체인, 원본 읽기", files: "constraint · budget · fairness · cctv_data_handler.py" },
+  { name: "handler", role: "입력 조건·배분 결과 검증 체인, 원본 읽기", files: "condition · constraint · budget · fairness · cctv_data_handler.py" },
   { name: "model", role: "API 요청·응답 스키마, 자치구 매핑", files: "cctv_model.py · allocation_request.py · allocation_result.py" },
   { name: "data", role: "원본 파일(무변경)·출처·EDA, 자치구 경계 GeoJSON", files: "crime · cctv · pop_in_seoul · seoul_municipalities_geo_simple" },
 ];
@@ -25,6 +25,7 @@ const ENDPOINTS = [
   { method: "GET", path: "/cctv/metrics", body: "자치구별 지표·수요 점수" },
   { method: "POST", path: "/cctv", body: "알고리즘별 배분 결과" },
   { method: "POST", path: "/cctv/map", body: "배분 결과 Folium 단계구분도" },
+  { method: "POST", path: "/cctv/simulation", body: "09 지도 시뮬레이션(배분 결과 + 지도)" },
 ];
 
 export function CctvArchitecture() {
@@ -92,12 +93,12 @@ const PATTERNS = [
   {
     name: "Facade",
     where: "service/cctv_service.py",
-    body: "Router가 부르는 단일 진입점. 전처리 → 지표 분석 → 배분 조건 구성 → 알고리즘 실행·검증 흐름을 조율합니다.",
+    body: "Router가 부르는 단일 진입점. 전처리 → 지표 분석 → 배분 조건 구성 → 조건 검증 → 알고리즘 실행·검증 → 지도 생성 흐름을 조율합니다.",
   },
   {
     name: "Builder",
     where: "builder/allocation_builder.py",
-    body: "자치구 수요 점수, 총 대수, 구별 최소·최대, 알고리즘을 단계별로 받아 검증된 배분 조건(AllocationPlan)을 만듭니다.",
+    body: "계획 연도, 자치구 수요 점수, 신규 설치 목표, 구별 최소·최대, 알고리즘을 단계별로 받아 배분 조건(AllocationPlan)을 만듭니다.",
   },
   {
     name: "Strategy",
@@ -107,9 +108,25 @@ const PATTERNS = [
   {
     name: "Chain of Responsibility",
     where: "handler/*_handler.py",
-    body: "제약조건(25개 구·정수·최소·최대) → 예산(총합) → 공정성(수요 순서) 순서로 배분 결과를 검증합니다.",
+    body: "배분 전에는 입력 조건(계획 연도·최소 ≤ 최대·총 대수 범위)을, 배분 후에는 제약조건(25개 구·정수·최소·최대) → 예산(총합) → 공정성(수요 순서)을 검증합니다.",
   },
 ];
+
+// 03 Geocoding API 실습(선택): 이번 과제 범위에서 구현하지 않은 선택 실습입니다.
+export function CctvGeocodingPending() {
+  return (
+    <div className={`grid gap-2 p-6 text-sm ${PIXEL_PANEL}`}>
+      <p className="flex flex-wrap items-center gap-2 font-semibold">
+        Geocoding API 실습
+        <span className="border-2 border-amber-400 px-1.5 py-0.5 text-xs text-amber-600 dark:text-amber-300">선택 실습 · 미구현</span>
+      </p>
+      <p className="text-muted-foreground">
+        주소를 위도·경도로 바꾸는 Geocoding API 실습은 선택 과제로, 이번 프로젝트에서는 구현하지 않았습니다. 자치구 위치는 KOSTAT 자치구 경계
+        데이터(09 Folium 지도 시각화)로 표시합니다.
+      </p>
+    </div>
+  );
+}
 
 export function CctvPatterns() {
   return (

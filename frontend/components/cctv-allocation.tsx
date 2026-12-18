@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, CircleAlert, Info } from "lucide-react";
-import { BarList, ChartFigure, PIXEL_PANEL } from "@/components/cctv-charts";
+import { CircleAlert } from "lucide-react";
+import { AlgorithmComparison, BarList, ChartFigure, CheckPanel, PIXEL_PANEL } from "@/components/cctv-charts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,18 +16,19 @@ import {
   type StrategyName,
 } from "@/lib/cctv-types";
 
-const DISTRICT_COUNT = 25;
-
 type Outcome = { result: AllocationResult } | { error: string };
+
+// 400: ConditionHandler 가 돌려준 조건 위반 안내(백엔드 문구 그대로), 422: 자료형·범위 오류
+export function allocationErrorMessage(caught: unknown): string {
+  if (caught instanceof ApiError && caught.status === 422) return "입력값의 형식이나 허용 범위를 확인해 주세요.";
+  return caught instanceof Error ? caught.message : "배분 결과를 불러오지 못했습니다.";
+}
 
 async function fetchAllocation(request: AllocationRequest): Promise<Outcome> {
   try {
     return { result: await api<AllocationResult>("/cctv", request) };
   } catch (caught) {
-    if (caught instanceof ApiError && caught.status === 422) {
-      return { error: `배분 조건을 확인해 주세요. 총 대수는 ${DISTRICT_COUNT}개 구 × 최소 대수 이상, × 최대 대수 이하여야 합니다.` };
-    }
-    return { error: caught instanceof Error ? caught.message : "배분 결과를 불러오지 못했습니다." };
+    return { error: allocationErrorMessage(caught) };
   }
 }
 
@@ -68,6 +69,7 @@ export function CctvAllocation({
     setPending(true);
     setError(null);
     const request: AllocationRequest = {
+      plan_year: initial.plan_year, // 계획 연도는 09 지도 시뮬레이션에서 정한 값을 그대로 씁니다.
       strategy,
       total_units: Number(totalUnits),
       min_units: Number(minUnits),
@@ -85,7 +87,6 @@ export function CctvAllocation({
 
   const selected = result?.result;
   const allocations = selected ? [...selected.allocations].sort((a, b) => b.allocated_count - a.allocated_count || a.demand_rank - b.demand_rank) : [];
-  const topObjective = result ? Math.max(...result.comparisons.map((item) => item.objective_value)) : 0;
 
   return (
     <div className="grid gap-4">
@@ -177,27 +178,7 @@ export function CctvAllocation({
               ))}
             </dl>
 
-            <section aria-labelledby="cctv-checks" className={`p-4 ${PIXEL_PANEL}`}>
-              <h3 id="cctv-checks" className="font-semibold">검증 결과 (Chain of Responsibility)</h3>
-              <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {selected.checks.map((check) => (
-                  <li key={check.name} className="flex items-start gap-2">
-                    {check.passed ? (
-                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                    ) : check.required ? (
-                      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
-                    ) : (
-                      <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-500" />
-                    )}
-                    <span>
-                      <span className="sr-only">{check.passed ? "통과" : "미통과"}: </span>
-                      {check.detail}
-                      {!check.required && <span className="ml-1 text-xs text-muted-foreground">(참고)</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <CheckPanel title="검증 결과 (Chain of Responsibility)" checks={[...result.condition_checks, ...selected.checks]} />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <ChartFigure
@@ -217,31 +198,7 @@ export function CctvAllocation({
                 />
               </ChartFigure>
 
-              <ChartFigure title="알고리즘 비교" description="같은 조건에서 5개 알고리즘을 실행한 결과입니다. 목적함수가 클수록 수요가 높은 구에 많이 배분됩니다.">
-                <ul aria-label="알고리즘별 목적함수" className="space-y-2">
-                  {result.comparisons.map((item) => {
-                    const order = item.checks.find((check) => check.name === "demand_order");
-                    return (
-                      <li
-                        key={item.strategy}
-                        className={`grid gap-1 border-2 p-2.5 text-sm ${item.strategy === selected.strategy ? "border-violet-400 bg-violet-400/10" : "border-border"}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold">{strategyLabel(item.strategy)}</span>
-                          <span className="tabular-nums">{item.objective_value.toFixed(2)}</span>
-                        </div>
-                        <div aria-hidden="true" className="h-2.5 bg-muted">
-                          <div className="h-full bg-violet-400" style={{ width: `${topObjective > 0 ? (item.objective_value / topObjective) * 100 : 0}%` }} />
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          구별 {item.min_allocated}~{item.max_allocated}대 · 총 {formatNumber(item.total_allocated)}대
-                          {order && ` · ${order.detail}`} · {item.is_valid ? "제약조건 충족" : "제약조건 위반"}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </ChartFigure>
+              <AlgorithmComparison comparisons={result.comparisons} selected={selected.strategy} />
             </div>
 
             <div className={`overflow-x-auto ${PIXEL_PANEL}`}>

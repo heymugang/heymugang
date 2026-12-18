@@ -11,7 +11,7 @@ CLAUDE.md의 Router/Service 역할 제한, `backend/titanic`의 계층 구조, `
 | `service/` | 전체 흐름 조율, 데이터 정제·병합, 지표 분석, 알고리즘 실행 | **Facade** (`CctvService`), Strategy Context (`AllocationService`) | `cctv_service.py`, `analysis_service.py`, `allocation_service.py`, `preprocess_service.py` |
 | `builder/` | 배분 조건(수요 점수, 총 대수, 최소·최대, 알고리즘)을 단계별로 받아 검증된 `AllocationPlan` 생성 | **Builder** | `allocation_builder.py` |
 | `strategy/` | 배분 알고리즘 5종. 공통 계약 `allocate(plan) -> list[int]` | **Strategy** | `allocation_strategy.py`(기반), `equal_` · `proportional_` · `weighted_` · `greedy_` · `integer_programming_strategy.py` |
-| `handler/` | 배분 결과 검증 체인, 원본 파일 읽기 | **Chain of Responsibility** | `allocation_handler.py`(기반) → `constraint_handler.py` → `budget_handler.py` → `fairness_handler.py`, `cctv_data_handler.py`(원본 읽기) |
+| `handler/` | 입력 조건·배분 결과 검증 체인, 원본 파일 읽기 | **Chain of Responsibility** | `condition_handler.py`(배분 전 입력 조건), `allocation_handler.py`(기반) → `constraint_handler.py` → `budget_handler.py` → `fairness_handler.py`, `cctv_data_handler.py`(원본 읽기) |
 | `model/` | API 요청·응답 스키마, 배분 조건 값 객체, 자치구·경찰서 매핑 상수 | — | `cctv_model.py`, `allocation_request.py`, `allocation_result.py`, `metric_model.py`, `district_model.py` |
 | `data/` | 원본 파일(무변경), 출처·기준일, EDA | — | `README.md`, `EDA.md` |
 
@@ -21,7 +21,8 @@ CLAUDE.md의 Router/Service 역할 제한, `backend/titanic`의 계층 구조, `
 | `GET /cctv` | 04. 데이터 진단·전처리 | `CctvSummary` |
 | `GET /cctv/metrics` | 05. 자치구별 지표·수요 점수 | `CctvMetrics` |
 | `POST /cctv` | 06. 배분 최적화 (`AllocationRequest`, 본문 `{}`이면 기본 조건) | `AllocationResult` |
-| `POST /cctv/map` | 08. 선택한 알고리즘의 배분 결과 Folium 단계구분도 (`AllocationRequest`) | `AllocationMap` |
+| `POST /cctv/map` | 선택한 알고리즘의 배분 결과 Folium 단계구분도 (`AllocationRequest`) | `AllocationMap` |
+| `POST /cctv/simulation` | 09. 지도 시뮬레이션: 한 번 구성·검증한 조건으로 배분 결과 + 지도 (`AllocationRequest`) | `AllocationSimulation` |
 
 ## 04. 데이터 진단 및 전처리 (`service/preprocess_service.py`)
 - CCTV: `순번`이 숫자인 자치구 25행 → `district`, `cctv_count`(`2026.6월`)
@@ -80,8 +81,18 @@ CLAUDE.md의 Router/Service 역할 제한, `backend/titanic`의 계층 구조, `
 - 경계: `data/seoul_municipalities_geo_simple.json`(KOSTAT 2013, southkorea/seoul-maps, 출처·라이선스는 `data/README.md`). 자치구 25개가 배분 결과와 1:1로 맞지 않으면 `ValueError`
 - 단계구분도: 0 ~ 구별 최대 대수 범위의 보라색 선형 색상(진할수록 많이 배분), 알고리즘이 바뀌어도 같은 척도로 비교
 - 툴팁·팝업: 자치구명, 인구수, 범죄 발생 건수, 기존 CCTV 대수, 치안 수요 점수(순위), 추가 배분 CCTV(배분 후 대수)
-- 배경: OpenStreetMap 타일(API 키 불필요, CartoDB 타일은 API 키가 필요해 쓰지 않음)
+- 배경: 기본은 네이비 단색 + 자치구 경계(`SafeBasemap`). OpenStreetMap 타일은 실제 출처에서 열린 경우에만 요청합니다.
+  - OSM Tile Usage Policy(https://operations.osmfoundation.org/policies/tiles/): 브라우저는 유효한 `Referer`를 보내야 하며, Referer 를 지운 트래픽은 예고 없이 차단됩니다.
+  - 프론트엔드의 `sandbox="allow-scripts"` srcdoc iframe 은 opaque origin 이라 Chromium(Chrome·Edge)이 타일 요청에 Referer 를 보내지 않습니다(운영에서 "403 Access blocked" 타일 발생, 2026-12-18 확인). 그래서 `self.origin === "null"`이면 타일을 요청하지 않습니다.
+  - 타일을 붙인 경우에도 `tileerror`가 3회 이상이면 타일 레이어를 제거해 단색 배경 + 경계로 되돌립니다.
+  - iframe 보안 설정(`allow-same-origin` 미부여)은 완화하지 않습니다. CartoDB 타일은 API 키가 필요해 쓰지 않습니다.
 - 프론트엔드는 응답 `html`을 `sandbox="allow-scripts"` iframe의 `srcdoc`으로 격리해 표시합니다.
 - 의존성: `folium>=0.15` (`backend/requirements.txt`)
 
 테스트: 저장소 루트에서 `C:\Users\hi\anaconda3\envs\venv\python.exe -m pytest backend/cctv -v`
+
+## 09. 지도 시뮬레이션 (`POST /cctv/simulation`)
+- 입력: `plan_year`(배분 연도, 기본 2027, 2026~2035), `total_units`(신규 설치 목표, 기본 1,000), `min_units`/`max_units`(자치구별 10/150), `strategy`(5개 알고리즘)
+- 흐름(Facade `CctvService.simulate`): Builder(`AllocationBuilder.plan_year…build`) → Handler(`ConditionHandler`: 계획 연도 범위·최소 ≤ 최대·총 대수 범위, 위반 시 400 + 안내 문구) → Strategy(선택 알고리즘) → Handler(결과 검증 체인) → 5개 알고리즘 비교 → Folium 지도
+- Pydantic 은 자료형·범위만(422), 조건 간 관계는 `ConditionHandler` 가 검증합니다. `AllocationService.run` 도 전략 실행 전에 항상 조건을 검증합니다.
+- 배분 연도는 계획 연도 라벨입니다. 수요 점수는 CCTV 2026.6 · 범죄·인구 2025 실측값으로 계산하며 연도를 바꿔도 배분은 같습니다(미래 예측 아님).

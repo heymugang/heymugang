@@ -15,26 +15,26 @@ import {
   type AllocationRequest,
   type CctvMetrics,
   type CctvSummary,
-  type StrategyName,
 } from "@/lib/cctv-types";
 import { pixelFont } from "@/lib/pixel-font";
 
 const STEPS = [
   { number: "01", title: "데이터 수집", id: "collection" },
   { number: "02", title: "데이터 탐색", id: "exploration" },
-  { number: "03", title: "전처리", id: "preprocessing" },
-  { number: "04", title: "자치구별 지표 비교", id: "metrics" },
-  { number: "05", title: "프로젝트 아키텍처", id: "architecture" },
-  { number: "06", title: "디자인 패턴", id: "patterns" },
-  { number: "07", title: "최적화 알고리즘", id: "optimization" },
-  { number: "08", title: "지도 시각화", id: "map" },
+  { number: "03", title: "Geocoding API 실습 (선택)", id: "geocoding" },
+  { number: "04", title: "데이터 진단 및 전처리", id: "preprocessing" },
+  { number: "05", title: "자치구별 지표 비교", id: "metrics" },
+  { number: "06", title: "프로젝트 아키텍처", id: "architecture" },
+  { number: "07", title: "추천 디자인 패턴", id: "patterns" },
+  { number: "08", title: "Strategy 패턴에 추가할 최적화 알고리즘", id: "optimization" },
+  { number: "09", title: "Folium 지도 시각화", id: "map" },
 ] as const;
 type StepId = (typeof STEPS)[number]["id"];
 
 const CONTENTS = [
-  { title: "데이터 준비", steps: STEPS.slice(0, 3) },
-  { title: "데이터 분석 및 설계", steps: STEPS.slice(3, 6) },
-  { title: "최적화 및 시각화", steps: STEPS.slice(6) },
+  { title: "데이터 준비", steps: STEPS.slice(0, 4) },
+  { title: "데이터 분석 및 설계", steps: STEPS.slice(4, 7) },
+  { title: "최적화 및 시각화", steps: STEPS.slice(7) },
 ];
 
 type Resource<T> = { data: T | null; error: string | null; reload: () => void };
@@ -96,11 +96,12 @@ function ResourceView<T>({ resource, label, children }: { resource: Resource<T>;
 }
 
 type CctvContentProps = {
+  geocoding: ReactNode;
   architecture: ReactNode;
   patterns: ReactNode;
 };
 
-export function CctvContent({ architecture, patterns }: CctvContentProps) {
+export function CctvContent({ geocoding, architecture, patterns }: CctvContentProps) {
   const summary = useResource<CctvSummary>("/cctv");
   const metrics = useResource<CctvMetrics>("/cctv/metrics");
   const [current, setCurrent] = useState<StepId>("collection");
@@ -108,9 +109,11 @@ export function CctvContent({ architecture, patterns }: CctvContentProps) {
   // 배분 계산·지도는 07·08 단계를 처음 열 때 요청하고, 이후에는 입력과 결과를 유지합니다.
   const [optimizationVisited, setOptimizationVisited] = useState(false);
   const [mapVisited, setMapVisited] = useState(false);
-  // 07 과 08 이 함께 쓰는 배분 조건. 08 에서 알고리즘을 바꾸면 07 을 그 조건으로 다시 계산합니다.
+  // 08 최적화 알고리즘과 09 지도 시뮬레이션이 함께 쓰는 배분 조건. 한쪽에서 실행에 성공하면
+  // 다른 쪽을 그 조건으로 다시 마운트해(key 변경) 두 화면의 결과를 맞춥니다.
   const [appliedRequest, setAppliedRequest] = useState<AllocationRequest>(DEFAULT_ALLOCATION_REQUEST);
   const [allocationVersion, setAllocationVersion] = useState(0);
+  const [mapVersion, setMapVersion] = useState(0);
   const step = STEPS.find((item) => item.id === current) ?? STEPS[0];
   const ContentsIcon = contentsOpen ? X : Menu;
 
@@ -121,9 +124,13 @@ export function CctvContent({ architecture, patterns }: CctvContentProps) {
     if (id === "map") setMapVisited(true);
   }
 
-  function changeMapStrategy(strategy: StrategyName) {
-    if (strategy === appliedRequest.strategy) return;
-    setAppliedRequest({ ...appliedRequest, strategy });
+  function applyFromAllocation(request: AllocationRequest) {
+    setAppliedRequest(request);
+    setMapVersion((value) => value + 1);
+  }
+
+  function applyFromMap(request: AllocationRequest) {
+    setAppliedRequest(request);
     setAllocationVersion((value) => value + 1);
   }
 
@@ -193,6 +200,9 @@ export function CctvContent({ architecture, patterns }: CctvContentProps) {
       <div id="cctv-step-exploration" hidden={current !== "exploration"}>
         <ResourceView resource={summary} label="데이터 탐색 결과">{(data) => <CctvExploration summary={data} />}</ResourceView>
       </div>
+      <div id="cctv-step-geocoding" hidden={current !== "geocoding"}>
+        {geocoding}
+      </div>
       <div id="cctv-step-preprocessing" hidden={current !== "preprocessing"}>
         <ResourceView resource={summary} label="전처리 결과">{(data) => <CctvPreprocessing summary={data} />}</ResourceView>
       </div>
@@ -207,12 +217,12 @@ export function CctvContent({ architecture, patterns }: CctvContentProps) {
       </div>
       <div id="cctv-step-optimization" hidden={current !== "optimization"}>
         {optimizationVisited && (
-          <CctvAllocation key={allocationVersion} initialRequest={appliedRequest} onApplied={setAppliedRequest} />
+          <CctvAllocation key={allocationVersion} initialRequest={appliedRequest} onApplied={applyFromAllocation} />
         )}
       </div>
       <div id="cctv-step-map" hidden={current !== "map"}>
         {mapVisited && (
-          <CctvMap request={appliedRequest} active={current === "map"} onStrategyChange={changeMapStrategy} />
+          <CctvMap key={mapVersion} initialRequest={appliedRequest} active={current === "map"} onApplied={applyFromMap} />
         )}
       </div>
 

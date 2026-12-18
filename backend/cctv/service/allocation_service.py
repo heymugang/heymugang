@@ -2,10 +2,11 @@ from dataclasses import replace
 
 from ..handler.allocation_handler import AllocationHandler
 from ..handler.budget_handler import BudgetHandler
+from ..handler.condition_handler import AllocationConditionError, ConditionHandler
 from ..handler.constraint_handler import ConstraintHandler
 from ..handler.fairness_handler import FairnessHandler
 from ..model.allocation_request import AllocationPlan, StrategyName
-from ..model.allocation_result import DistrictAllocation, StrategyResult
+from ..model.allocation_result import DistrictAllocation, StrategyResult, ValidationCheck
 from ..strategy.allocation_strategy import AllocationStrategy
 from ..strategy.equal_strategy import EqualStrategy
 from ..strategy.greedy_strategy import GreedyStrategy
@@ -37,8 +38,22 @@ class AllocationService:
         chain.set_next(BudgetHandler()).set_next(FairnessHandler())
         return chain
 
+    @staticmethod
+    def condition_chain() -> AllocationHandler:
+        """배분 전 입력 조건 검증 체인(계획 연도·최소 ≤ 최대·총 대수 범위)."""
+        return ConditionHandler()
+
+    def check_conditions(self, plan: AllocationPlan) -> list[ValidationCheck]:
+        """입력 조건을 검증해 결과를 돌려주고, 하나라도 어기면 AllocationConditionError 로 실패합니다."""
+        checks = self.condition_chain().handle(plan, [])
+        failed = [check.detail for check in checks if check.required and not check.passed]
+        if failed:
+            raise AllocationConditionError("배분 조건을 확인해 주세요: " + " / ".join(failed))
+        return checks
+
     def run(self, plan: AllocationPlan) -> StrategyResult:
-        """요청한 알고리즘을 실행합니다. 필수 제약조건을 어기면 결과를 내보내지 않고 ValueError 로 실패합니다."""
+        """요청한 알고리즘을 실행합니다. 입력 조건 또는 필수 제약조건을 어기면 결과를 내보내지 않고 실패합니다."""
+        self.check_conditions(plan)  # 전략은 실현 가능한 조건을 전제로 하므로 항상 먼저 검증합니다.
         allocation = STRATEGIES[plan.strategy]().allocate(plan)
         checks = self.validation_chain().handle(plan, allocation)
         failed = [check.name for check in checks if check.required and not check.passed]

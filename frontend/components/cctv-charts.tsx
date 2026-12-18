@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Check, CircleAlert, Info } from "lucide-react";
+import { formatNumber, strategyLabel, type StrategyName, type StrategyResult, type ValidationCheck } from "@/lib/cctv-types";
 
 // 외부 차트 라이브러리 없이 HTML·SVG 로 그리는 CCTV 화면용 차트입니다. 값은 백엔드 응답을 그대로 표시합니다.
 
@@ -207,5 +209,64 @@ export function Heatmap({
         </tbody>
       </table>
     </div>
+  );
+}
+
+// 검증 체인(입력 조건·배분 결과) 결과 목록
+export function CheckPanel({ title, checks }: { title: string; checks: ValidationCheck[] }) {
+  return (
+    <section aria-label={title} className={`p-4 ${PIXEL_PANEL}`}>
+      <h3 className="font-semibold">{title}</h3>
+      <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {checks.map((check) => (
+          <li key={check.name} className="flex items-start gap-2">
+            {check.passed ? (
+              <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+            ) : check.required ? (
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+            ) : (
+              <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-500" />
+            )}
+            <span>
+              <span className="sr-only">{check.passed ? "통과" : "미통과"}: </span>
+              {check.detail}
+              {!check.required && <span className="ml-1 text-xs text-muted-foreground">(참고)</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// 같은 조건에서 실행한 5개 알고리즘의 목적함수·배분 범위 비교
+export function AlgorithmComparison({ comparisons, selected }: { comparisons: StrategyResult[]; selected: StrategyName }) {
+  const top = Math.max(...comparisons.map((item) => item.objective_value), 0);
+  return (
+    <ChartFigure title="알고리즘별 배분 결과 비교" description="같은 조건에서 5개 알고리즘을 실행한 결과입니다. 목적함수가 클수록 수요가 높은 구에 많이 배분됩니다.">
+      <ul aria-label="알고리즘별 목적함수" className="space-y-2">
+        {comparisons.map((item) => {
+          const order = item.checks.find((check) => check.name === "demand_order");
+          return (
+            <li
+              key={item.strategy}
+              className={`grid gap-1 border-2 p-2.5 text-sm ${item.strategy === selected ? "border-violet-400 bg-violet-400/10" : "border-border"}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{strategyLabel(item.strategy)}</span>
+                <span className="tabular-nums">{item.objective_value.toFixed(2)}</span>
+              </div>
+              <div aria-hidden="true" className="h-2.5 bg-muted">
+                <div className="h-full bg-violet-400" style={{ width: `${top > 0 ? (item.objective_value / top) * 100 : 0}%` }} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                구별 {item.min_allocated}~{item.max_allocated}대 · 총 {formatNumber(item.total_allocated)}대
+                {order && ` · ${order.detail}`} · {item.is_valid ? "제약조건 충족" : "제약조건 위반"}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </ChartFigure>
   );
 }

@@ -3,20 +3,29 @@ from typing import Self
 
 import pandas as pd
 
-from ..model.allocation_request import AllocationPlan, StrategyName
+from ..model.allocation_request import DEFAULT_PLAN_YEAR, AllocationPlan, StrategyName
 from ..model.district_model import DISTRICTS
 
 DISTRICT_COLUMNS = ["district", "demand_score", "rank", "crime_count", "cctv_count"]
 
 
 class AllocationBuilder:
-    """Builder: 배분 조건(자치구 수요 점수, 총 대수, 구별 최소·최대, 알고리즘)을 단계별로 받아 AllocationPlan 을 만듭니다."""
+    """Builder: 배분 조건(계획 연도, 자치구 수요 점수, 총 대수, 구별 최소·최대, 알고리즘)을 단계별로 받아 AllocationPlan 을 만듭니다.
+
+    조건 간 실현 가능성(최소 ≤ 최대, 총 대수 범위)은 조건을 '구성'하는 Builder 가 아니라 ConditionHandler 가 검증합니다.
+    """
 
     def __init__(self):
         self._districts: pd.DataFrame | None = None
         self._total_units: int | None = None
         self._bounds: tuple[int, int] | None = None
         self._strategy: StrategyName | None = None
+        self._plan_year = DEFAULT_PLAN_YEAR
+
+    def plan_year(self, year: int) -> Self:
+        """설치 계획 연도(라벨). 분석 데이터 기준 시점은 바꾸지 않습니다."""
+        self._plan_year = year
+        return self
 
     def districts(self, scored: pd.DataFrame) -> Self:
         """AnalysisService.score 결과(district, demand_score, rank, crime_count, cctv_count)를 받습니다."""
@@ -45,9 +54,6 @@ class AllocationBuilder:
         scores = [float(value) for value in frame["demand_score"]]
         if any(not math.isfinite(value) or value < 0 for value in scores):
             raise ValueError("builder: 수요 점수는 0 이상의 유한한 값이어야 합니다.")
-        count = len(DISTRICTS)
-        if min_units > max_units or not count * min_units <= self._total_units <= count * max_units:
-            raise ValueError("builder: 총 대수와 구별 최소·최대 조건을 동시에 만족할 수 없습니다.")
 
         return AllocationPlan(
             districts=DISTRICTS,
@@ -59,4 +65,5 @@ class AllocationBuilder:
             min_units=min_units,
             max_units=max_units,
             strategy=self._strategy,
+            plan_year=self._plan_year,
         )

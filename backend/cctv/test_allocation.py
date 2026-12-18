@@ -2,9 +2,11 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.cctv.builder.allocation_builder import AllocationBuilder
+from backend.cctv.handler.condition_handler import AllocationConditionError
 from backend.cctv.model.allocation_request import AllocationRequest
 from backend.cctv.model.district_model import DISTRICTS
 from backend.cctv.model.metric_model import DemandWeights
@@ -115,11 +117,23 @@ class TestBuilderAndRequest:
         with pytest.raises(ValueError):
             AllocationBuilder().total_units(TOTAL).build()
 
-    def test_builder_rejects_infeasible(self):
-        with pytest.raises(ValueError):
-            make_plan(total=200)  # 25 × 10 = 250 미만
-        with pytest.raises(ValueError):
-            make_plan(total=4000)  # 25 × 150 = 3,750 초과
+    def test_condition_handler_rejects_infeasible(self):
+        # Builder 는 조건을 구성만 하고, 실현 가능성은 ConditionHandler(Handler 패턴)가 검증합니다.
+        service = AllocationService()
+        for total, low, high, failed in ((200, LOW, HIGH, "total_lower_bound"), (4000, LOW, HIGH, "total_upper_bound"),
+                                         (1000, 50, 40, "min_max_order")):
+            plan = make_plan(total=total, low=low, high=high)
+            checks = {check.name: check for check in AllocationService.condition_chain().handle(plan, [])}
+            assert not checks[failed].passed
+            with pytest.raises(AllocationConditionError):
+                service.check_conditions(plan)
+            with pytest.raises(AllocationConditionError):
+                service.run(plan)  # 전략 실행 전에 항상 조건을 검증
+
+    def test_condition_handler_passes_default(self):
+        checks = AllocationService().check_conditions(make_plan())
+        assert [check.name for check in checks] == ["plan_year", "min_max_order", "total_lower_bound", "total_upper_bound"]
+        assert all(check.passed for check in checks)
 
     def test_builder_requires_25_districts(self):
         frame = pd.DataFrame({
@@ -130,17 +144,20 @@ class TestBuilderAndRequest:
 
     def test_request_defaults(self):
         request = AllocationRequest()
+        assert request.plan_year == 2027
         assert (request.total_units, request.min_units, request.max_units) == (1000, 10, 150)
         assert request.strategy == "integer_programming"
         assert (request.weights.crime_rate, request.weights.cctv_shortage) == (0.4, 0.3)
 
     def test_request_validation(self):
-        with pytest.raises(ValidationError):
-            AllocationRequest(min_units=200, max_units=150)
-        with pytest.raises(ValidationError):
-            AllocationRequest(total_units=100)
-        with pytest.raises(ValidationError):
-            AllocationRequest(strategy="genetic")
+        # Pydantic 은 자료형·범위만 검증(422), 조건 간 관계는 Handler 가 검증(400)
+        for bad in ({"strategy": "genetic"}, {"plan_year": 2025}, {"plan_year": 2036}, {"total_units": 0}, {"max_units": 0}):
+            with pytest.raises(ValidationError):
+                AllocationRequest(**bad)
+        for infeasible in ({"min_units": 200, "max_units": 150}, {"total_units": 100}):
+            with pytest.raises(HTTPException) as caught:
+                CctvService().allocate(AllocationRequest(**infeasible))
+            assert caught.value.status_code == 400 and "배분 조건을 확인해 주세요" in caught.value.detail
 
 
 class TestFacade:

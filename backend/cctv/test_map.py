@@ -43,7 +43,18 @@ class TestMap:
         for alias in ("자치구", "인구수", "범죄 발생 건수", "기존 CCTV 대수", "치안 수요 점수", "추가 배분 CCTV"):
             assert contains(alias)  # 툴팁·팝업 항목
         assert len(allocated_counts(html)) == 25
-        assert "openstreetmap" in html.lower()
+
+    def test_basemap_follows_osm_tile_policy(self):
+        html = self.default.html
+        # sandbox(opaque origin)에서는 Referer 가 빠지므로 타일을 요청하지 않는 가드가 있어야 합니다.
+        assert 'self.origin === "null"' in html
+        guard, tile = html.index('self.origin === "null"'), html.index("L.tileLayer(")
+        assert guard < tile
+        assert html.count("L.tileLayer(") == 1  # folium 기본 타일 레이어(무조건 요청)는 만들지 않음
+        assert '"https://tile.openstreetmap.org/{z}/{x}/{y}.png"' in html  # 정책이 지정한 정확한 URL
+        assert "openstreetmap.org/copyright" in html  # 타일 사용 시 저작권 표기
+        assert "tileerror" in html and "removeLayer" in html  # 타일 오류 시 단색 배경 fallback
+        assert "background:#0b1030" in html
 
     def test_map_matches_selected_allocation(self):
         for strategy in ("integer_programming", "equal", "weighted"):

@@ -37,6 +37,7 @@ class StrategyResult(BaseModel):
 
 # POST /cctv/map 응답: 선택한 알고리즘의 배분 결과를 그린 Folium 단계구분도 HTML
 class AllocationMap(BaseModel):
+    plan_year: int  # 설치 계획 연도(라벨)
     strategy: StrategyName
     total_allocated: int
     district_count: int  # 지도에 매핑된 자치구 수(25)
@@ -46,10 +47,19 @@ class AllocationMap(BaseModel):
 
 
 class AllocationResult(BaseModel):
+    plan_year: int  # 설치 계획 연도(라벨). 분석 데이터는 CCTV 2026.6 · 범죄·인구 2025 실측값
+    district_count: int  # 분석 대상 자치구 수
     total_units: int
     min_units: int
     max_units: int
     weights: DemandWeights
+    condition_checks: list[ValidationCheck]  # 입력 조건 검증(ConditionHandler) 결과
     result: StrategyResult  # 요청한 알고리즘의 결과
     comparisons: list[StrategyResult]  # 5개 알고리즘 비교(목적함수 내림차순)
     limitations: list[str]
+
+
+# POST /cctv/simulation 응답: 09 지도 시뮬레이션(배분 결과 + 같은 계산으로 그린 지도)
+class AllocationSimulation(BaseModel):
+    allocation: AllocationResult
+    map: AllocationMap

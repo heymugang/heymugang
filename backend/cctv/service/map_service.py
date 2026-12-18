@@ -3,6 +3,8 @@ from typing import Any, TypedDict
 
 import branca.colormap as cm
 import folium
+from branca.element import MacroElement
+from jinja2 import Template
 
 from ..handler.cctv_data_handler import CctvDataHandler
 from ..model.allocation_request import StrategyName
@@ -19,11 +21,58 @@ STRATEGY_LABELS: dict[StrategyName, str] = {
     "equal": "Equal",
 }
 # 네이비 바탕, 범례 패널(브랜드 보라 테두리), 좁은 화면에서 450px 범례 축소
+# leaflet.css 가 이 스타일보다 뒤에 로드되므로 .leaflet-container 보다 구체적인 선택자로 배경색을 지정합니다.
 MAP_STYLE = """<style>
-.leaflet-container{background:#0b1030}
+html,body{background:#0b1030}
+div.folium-map.leaflet-container{background:#0b1030}
 .legend.leaflet-control{background:rgba(11,16,48,.86);border:1px solid #a78bfa;padding:2px 6px 4px}
 @media (max-width:560px){.legend.leaflet-control{transform:scale(.6);transform-origin:top right}}
 </style>"""
+OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"  # 타일 정책이 지정한 정확한 URL
+OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+BOUNDARY_ATTRIBUTION = "경계: KOSTAT 2013 · southkorea/seoul-maps"
+TILE_ERROR_LIMIT = 3  # 타일 오류가 이만큼 나면 배경 타일을 걷어 내고 단색 배경 + 경계만 표시
+
+
+class SafeBasemap(MacroElement):
+    """OpenStreetMap 배경 타일을 '보낼 수 있을 때만' 추가하고, 실패하면 단색 배경으로 되돌립니다.
+
+    OSM Tile Usage Policy 는 브라우저가 유효한 Referer 를 보내야 하며, Referer 를 지운 트래픽은 예고 없이 차단합니다.
+    이 지도는 프론트엔드에서 sandbox="allow-scripts" iframe(srcdoc, opaque origin)으로 격리되는데,
+    Chromium 계열 브라우저는 opaque origin 문서의 요청에 Referer 를 보내지 않아 'Access blocked' 타일을 받습니다.
+    그래서 opaque origin(self.origin === "null")에서는 타일을 아예 요청하지 않고(정책 위반 요청 0건),
+    실제 출처에서 열린 경우에만 타일을 붙이며, 오류가 반복되면 타일 레이어를 제거합니다.
+    """
+
+    _template = Template("""
+{% macro script(this, kwargs) %}
+(function () {
+    var map = {{ this._parent.get_name() }};
+    map.attributionControl.addAttribution({{ this.boundary|tojson }});
+    if (self.origin === "null") { return; }
+    var errors = 0;
+    var tiles = L.tileLayer({{ this.url|tojson }}, {
+        maxZoom: 19, opacity: 0.45, attribution: {{ this.attribution|tojson }},
+        referrerPolicy: "strict-origin-when-cross-origin"
+    });
+    tiles.on("tileerror", function () {
+        errors += 1;
+        if (errors >= {{ this.limit }} && map.hasLayer(tiles)) { map.removeLayer(tiles); }
+    });
+    tiles.addTo(map);
+})();
+{% endmacro %}
+""")
+
+    def __init__(self):
+        super().__init__()
+        self._name = "SafeBasemap"
+        self.url = OSM_TILE_URL
+        self.attribution = OSM_ATTRIBUTION
+        self.boundary = BOUNDARY_ATTRIBUTION
+        self.limit = TILE_ERROR_LIMIT
+
+
 TOOLTIP_FIELDS = [
     ("district", "자치구"),
     ("population_text", "인구수"),
@@ -50,10 +99,12 @@ class MapService:
     def __init__(self):
         pass
 
-    def render(self, rows: list[DistrictMapRow], strategy: StrategyName, max_units: int) -> str:
+    def render(self, rows: list[DistrictMapRow], strategy: StrategyName, max_units: int, plan_year: int) -> str:
         geojson = self.attach(CctvDataHandler().read_district_geojson(), rows)
         colormap = cm.LinearColormap(COLOR_STEPS, vmin=0, vmax=max(max_units, 1), text_color="#f5f3ff")
-        colormap.caption = f"추가 배분 CCTV 대수 · {STRATEGY_LABELS[strategy]} (0 ~ 구별 최대 {max_units}대)"
+        colormap.caption = (
+            f"{plan_year}년 배분 계획 · 추가 배분 CCTV 대수 · {STRATEGY_LABELS[strategy]} (0 ~ 구별 최대 {max_units}대)"
+        )
 
         seoul = folium.Map(
             location=SEOUL_CENTER,
@@ -64,8 +115,8 @@ class MapService:
             width="100%",
             height="100%",
         )
-        # 배경 지도: API 키가 필요 없는 OpenStreetMap 타일을 네이비 바탕 위에 흐리게 깔아 야경 톤을 유지합니다.
-        folium.TileLayer("OpenStreetMap", opacity=0.45, name="OpenStreetMap").add_to(seoul)
+        # 기본 배경은 네이비 단색입니다. OSM 타일은 Referer 를 보낼 수 있는 실제 출처에서만 붙습니다(SafeBasemap).
+        SafeBasemap().add_to(seoul)
         seoul.get_root().header.add_child(folium.Element(MAP_STYLE))
         layer = folium.GeoJson(
             geojson,

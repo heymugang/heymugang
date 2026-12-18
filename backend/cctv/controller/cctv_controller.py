@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from ..model.allocation_request import AllocationRequest
-from ..model.allocation_result import AllocationMap, AllocationResult
+from ..model.allocation_result import AllocationMap, AllocationResult, AllocationSimulation
 from ..model.cctv_model import CctvSummary
 from ..model.metric_model import CctvMetrics
 from ..service.cctv_service import CctvService
@@ -28,3 +28,8 @@ def allocate(data: AllocationRequest) -> AllocationResult:
 @router.post("/map")
 def render_map(data: AllocationRequest) -> AllocationMap:
     return CctvService().render_map(data)
+
+
+@router.post("/simulation")
+def simulate(data: AllocationRequest) -> AllocationSimulation:
+    return CctvService().simulate(data)

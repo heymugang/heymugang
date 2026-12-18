@@ -89,6 +89,7 @@ export type CctvMetrics = {
 export type StrategyName = "equal" | "proportional" | "weighted" | "greedy" | "integer_programming";
 
 export type AllocationRequest = {
+  plan_year: number; // 설치 계획 연도(라벨). 분석 데이터 시점은 바뀌지 않습니다.
   total_units: number;
   min_units: number;
   max_units: number;
@@ -125,6 +126,7 @@ export type StrategyResult = {
 
 // POST /cctv/map → backend/cctv/model/allocation_result.py 의 AllocationMap
 export type AllocationMap = {
+  plan_year: number;
   strategy: StrategyName;
   total_allocated: number;
   district_count: number;
@@ -133,8 +135,11 @@ export type AllocationMap = {
   html: string;
 };
 
-// 백엔드 AllocationRequest 기본값과 같은 설계안 조건(1,000대, 구별 10~150대, 정수계획법)
+// 백엔드 AllocationRequest 기본값과 같은 설계안 조건(2027년 계획, 1,000대, 구별 10~150대, 정수계획법)
+// 계획 연도 입력 범위(MIN/MAX_PLAN_YEAR)도 백엔드와 같습니다.
+export const PLAN_YEAR_RANGE = { min: 2026, max: 2035 } as const;
 export const DEFAULT_ALLOCATION_REQUEST: AllocationRequest = {
+  plan_year: 2027,
   total_units: 1000,
   min_units: 10,
   max_units: 150,
@@ -142,13 +147,22 @@ export const DEFAULT_ALLOCATION_REQUEST: AllocationRequest = {
 };
 
 export type AllocationResult = {
+  plan_year: number;
+  district_count: number;
   total_units: number;
   min_units: number;
   max_units: number;
   weights: DemandWeights;
+  condition_checks: ValidationCheck[];
   result: StrategyResult;
   comparisons: StrategyResult[];
   limitations: string[];
+};
+
+// POST /cctv/simulation → backend/cctv/model/allocation_result.py 의 AllocationSimulation
+export type AllocationSimulation = {
+  allocation: AllocationResult;
+  map: AllocationMap;
 };
 
 // 화면 표시용 라벨과 포맷 (값 가공 없음)
