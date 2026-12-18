@@ -3,7 +3,7 @@ from fastapi import APIRouter
 from ..model.allocation_request import AllocationRequest
 from ..model.allocation_result import AllocationMap, AllocationResult, AllocationSimulation
 from ..model.cctv_model import CctvSummary
-from ..model.metric_model import CctvMetrics
+from ..model.metric_model import CctvMetrics, DemandWeights
 from ..service.cctv_service import CctvService
 
 # Router 는 요청 수신, Pydantic 입력 검증, Service(Facade) 호출, 응답 반환만 합니다.
@@ -18,6 +18,11 @@ def read_summary() -> CctvSummary:
 @router.get("/metrics")
 def read_metrics() -> CctvMetrics:
     return CctvService().read_metrics()
+
+
+@router.post("/metrics")
+def update_metrics(weights: DemandWeights) -> CctvMetrics:
+    return CctvService().read_metrics(weights)
 
 
 @router.post("")

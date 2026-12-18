@@ -9,9 +9,9 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from cctv.controller.cctv_controller import router as cctv_router
+from seoul.controller.cctv_controller import router as cctv_router
 from launcher.feature.controller.feature_controller import router as feature_router
-from saju.controller.saju_controller import router as saju_router
+from persona.controller.saju_controller import router as saju_router
 from titanic.controller.titanic_controller import router as titanic_router
 
 ENV_PATH = Path(__file__).with_name(".env")

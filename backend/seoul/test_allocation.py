@@ -5,15 +5,15 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from backend.cctv.builder.allocation_builder import AllocationBuilder
-from backend.cctv.handler.condition_handler import AllocationConditionError
-from backend.cctv.model.allocation_request import AllocationRequest
-from backend.cctv.model.district_model import DISTRICTS
-from backend.cctv.model.metric_model import DemandWeights
-from backend.cctv.service.allocation_service import STRATEGIES, AllocationService
-from backend.cctv.service.analysis_service import AnalysisService
-from backend.cctv.service.cctv_service import CctvService
-from backend.cctv.service.preprocess_service import PreprocessService
+from backend.seoul.builder.allocation_builder import AllocationBuilder
+from backend.seoul.handler.condition_handler import AllocationConditionError
+from backend.seoul.model.allocation_request import AllocationRequest
+from backend.seoul.model.district_model import DISTRICTS
+from backend.seoul.model.metric_model import DemandWeights
+from backend.seoul.service.allocation_service import STRATEGIES, AllocationService
+from backend.seoul.service.analysis_service import AnalysisService
+from backend.seoul.service.cctv_service import CctvService
+from backend.seoul.service.preprocess_service import PreprocessService
 
 TOTAL, LOW, HIGH = 1000, 10, 150
 STRATEGY_NAMES = ["equal", "proportional", "weighted", "greedy", "integer_programming"]

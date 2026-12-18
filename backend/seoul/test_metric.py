@@ -4,9 +4,9 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from backend.cctv.model.metric_model import DemandWeights
-from backend.cctv.service.analysis_service import AnalysisService, min_max, safe_divide
-from backend.cctv.service.cctv_service import CctvService
+from backend.seoul.model.metric_model import DemandWeights
+from backend.seoul.service.analysis_service import AnalysisService, min_max, safe_divide
+from backend.seoul.service.cctv_service import CctvService
 
 
 # 05. 자치구별 지표 비교: 정규화·역방향·가중합·분석용 데이터 검증

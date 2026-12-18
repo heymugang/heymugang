@@ -4,9 +4,9 @@ import re
 import pytest
 from fastapi import HTTPException
 
-from backend.cctv.model.allocation_request import AllocationRequest
-from backend.cctv.model.district_model import DISTRICTS
-from backend.cctv.service.cctv_service import CctvService
+from backend.seoul.model.allocation_request import AllocationRequest
+from backend.seoul.model.district_model import DISTRICTS
+from backend.seoul.service.cctv_service import CctvService
 
 
 def map_counts(html: str) -> dict[str, int]:

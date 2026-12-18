@@ -5,6 +5,7 @@ import pandas as pd
 
 from ..model.allocation_request import DEFAULT_PLAN_YEAR, AllocationPlan, StrategyName
 from ..model.district_model import DISTRICTS
+from ..model.seoul_model import SeoulModel
 
 DISTRICT_COLUMNS = ["district", "demand_score", "rank", "crime_count", "cctv_count"]
 
@@ -31,6 +32,21 @@ class AllocationBuilder:
         """AnalysisService.score 결과(district, demand_score, rank, crime_count, cctv_count)를 받습니다."""
         self._districts = scored[DISTRICT_COLUMNS]
         return self
+
+    def seoul_districts(self, models: list[SeoulModel], scored: pd.DataFrame) -> Self:
+        raw = pd.DataFrame([
+            {
+                "district": model.district,
+                "crime_count": model.crime_count,
+                "cctv_count": model.cctv_count,
+            }
+            for model in models
+        ])
+        scores = scored[["district", "demand_score", "rank"]]
+        if set(raw["district"]) != set(scores["district"]):
+            raise ValueError("District data mismatch")
+        merged = raw.merge(scores, on="district", validate="one_to_one")
+        return self.districts(merged)
 
     def total_units(self, total: int) -> Self:
         self._total_units = total

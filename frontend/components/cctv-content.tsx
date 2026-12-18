@@ -112,6 +112,7 @@ export function CctvContent({ geocoding, architecture, patterns }: CctvContentPr
   // 08 최적화 알고리즘과 09 지도 시뮬레이션이 함께 쓰는 배분 조건. 한쪽에서 실행에 성공하면
   // 다른 쪽을 그 조건으로 다시 마운트해(key 변경) 두 화면의 결과를 맞춥니다.
   const [appliedRequest, setAppliedRequest] = useState<AllocationRequest>(DEFAULT_ALLOCATION_REQUEST);
+  const [appliedMetrics, setAppliedMetrics] = useState<CctvMetrics | null>(null);
   const [allocationVersion, setAllocationVersion] = useState(0);
   const [mapVersion, setMapVersion] = useState(0);
   const step = STEPS.find((item) => item.id === current) ?? STEPS[0];
@@ -122,6 +123,13 @@ export function CctvContent({ geocoding, architecture, patterns }: CctvContentPr
     setContentsOpen(false);
     if (id === "optimization") setOptimizationVisited(true);
     if (id === "map") setMapVisited(true);
+  }
+
+  function applyMetrics(result: CctvMetrics) {
+    setAppliedMetrics(result);
+    setAppliedRequest((prev) => ({ ...prev, weights: result.weights }));
+    setAllocationVersion((value) => value + 1);
+    setMapVersion((value) => value + 1);
   }
 
   function applyFromAllocation(request: AllocationRequest) {
@@ -207,7 +215,7 @@ export function CctvContent({ geocoding, architecture, patterns }: CctvContentPr
         <ResourceView resource={summary} label="전처리 결과">{(data) => <CctvPreprocessing summary={data} />}</ResourceView>
       </div>
       <div id="cctv-step-metrics" hidden={current !== "metrics"}>
-        <ResourceView resource={metrics} label="자치구별 지표">{(data) => <CctvMetricsSection metrics={data} />}</ResourceView>
+        <ResourceView resource={metrics} label="자치구별 지표">{(data) => <CctvMetricsSection metrics={appliedMetrics ?? data} onApplied={applyMetrics} />}</ResourceView>
       </div>
       <div id="cctv-step-architecture" hidden={current !== "architecture"}>
         {architecture}

@@ -1,9 +1,9 @@
 import pandas as pd
 import pytest
 
-from backend.cctv.model.district_model import DISTRICTS, POLICE_STATION_DISTRICTS
-from backend.cctv.service.cctv_service import CctvService
-from backend.cctv.service.preprocess_service import PreprocessService
+from backend.seoul.model.district_model import DISTRICTS, POLICE_STATION_DISTRICTS
+from backend.seoul.service.cctv_service import CctvService
+from backend.seoul.service.preprocess_service import PreprocessService
 
 
 # 원본 데이터 기준값은 backend/cctv/data/EDA.md 와 같습니다.

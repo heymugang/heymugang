@@ -13,6 +13,7 @@ from ..model.allocation_result import (
     AllocationMap, AllocationResult, AllocationSimulation, StrategyResult, ValidationCheck,
 )
 from ..model.cctv_model import CctvSummary, DistrictData
+from ..model.seoul_model import SeoulModel
 from ..model.metric_model import CctvMetrics, DemandWeights
 from .allocation_service import AllocationService
 from .analysis_service import AnalysisService
@@ -70,7 +71,7 @@ class CctvService:
         plan = (
             AllocationBuilder()
             .plan_year(request.plan_year)
-            .districts(scored)
+            .seoul_districts([SeoulModel(**row) for row in dataset.districts.to_dict("records")], scored)
             .total_units(request.total_units)
             .bounds(request.min_units, request.max_units)
             .strategy(request.strategy)

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { BarList, ChartFigure, Heatmap, PIXEL_PANEL, ScatterPlot } from "@/components/cctv-charts";
 import { Label } from "@/components/ui/label";
 import {
@@ -45,7 +47,40 @@ function formatAxis(axis: Axis, value: number) {
   return formatDecimal(value, 1);
 }
 
-export function CctvMetricsSection({ metrics }: { metrics: CctvMetrics }) {
+export function CctvMetricsSection({ metrics, onApplied }: {
+  metrics: CctvMetrics;
+  onApplied: (result: CctvMetrics) => void;
+}) {
+  const [draft, setDraft] = useState<DemandWeights>(() => ({
+    crime_rate: Math.round(metrics.weights.crime_rate * 100),
+    cctv_shortage: Math.round(metrics.weights.cctv_shortage * 100),
+    population: Math.round(metrics.weights.population * 100),
+    arrest_need: Math.round(metrics.weights.arrest_need * 100),
+  }));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const total = Object.values(draft).reduce((sum, value) => sum + value, 0);
+
+  async function submitWeights() {
+    if (total !== 100 || pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const weights: DemandWeights = {
+        crime_rate: draft.crime_rate / 100,
+        cctv_shortage: draft.cctv_shortage / 100,
+        population: draft.population / 100,
+        arrest_need: draft.arrest_need / 100,
+      };
+      const result = await api<CctvMetrics>("/cctv/metrics", weights);
+      onApplied(result);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "요청 실패");
+    } finally {
+      setPending(false);
+    }
+  }
+
   const [xAxis, setXAxis] = useState<Axis>("cctv_density");
   const [yAxis, setYAxis] = useState<Axis>("crime_rate");
   const [heatMode, setHeatMode] = useState<"arrest_rate" | "occurrence_count">("arrest_rate");
@@ -76,14 +111,60 @@ export function CctvMetricsSection({ metrics }: { metrics: CctvMetrics }) {
         <p className="mt-1 text-xs text-muted-foreground">
           각 지표를 Min-Max(0~1)로 정규화하고, CCTV 밀도와 검거율은 1에서 빼 역방향 점수로 바꾼 뒤 가중합합니다.
         </p>
-        <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {(Object.keys(WEIGHT_LABELS) as (keyof DemandWeights)[]).map((key) => (
-            <li key={key} className="border-2 border-violet-400/70 bg-violet-400/10 p-2.5">
-              <p className="text-xs text-muted-foreground">{WEIGHT_LABELS[key]}</p>
-              <p className="mt-0.5 text-lg font-bold tabular-nums">{formatPercent(metrics.weights[key], 0)}</p>
-            </li>
+            <div key={key} className="border-2 border-violet-400/70 bg-violet-400/10 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={`weight-${key}`}>{WEIGHT_LABELS[key]}</Label>
+                <span className="font-bold tabular-nums">{draft[key]}%</span>
+              </div>
+              <input
+                id={`weight-${key}`}
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                disabled={pending}
+                value={draft[key]}
+                onChange={(event) => setDraft((prev) => ({
+                  ...prev,
+                  [key]: Number(event.target.value),
+                }))}
+                className="mt-3 w-full cursor-pointer accent-violet-500"
+              />
+              <p className="text-xs text-muted-foreground">
+                현재 적용: {formatPercent(metrics.weights[key], 0)}
+              </p>
+            </div>
           ))}
-        </ul>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p aria-live="polite" className={total === 100 ? "font-bold text-emerald-500" : "font-bold text-destructive"}>
+            합계: {total}% / 100%
+          </p>
+          <Button
+            type="button"
+            disabled={pending || total !== 100}
+            onClick={submitWeights}
+            className="rounded-none"
+          >
+            {pending ? "계산 중..." : "전송 및 수요 점수 재계산"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            className="rounded-none"
+            onClick={() => {
+              setDraft({ crime_rate: 40, cctv_shortage: 30, population: 20, arrest_need: 10 });
+              setError(null);
+            }}
+          >
+            입력 초기화
+          </Button>
+        </div>
+        {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -3,11 +3,11 @@ import re
 
 import pytest
 
-from backend.cctv.handler.cctv_data_handler import CctvDataHandler
-from backend.cctv.model.allocation_request import AllocationRequest
-from backend.cctv.model.district_model import DISTRICTS
-from backend.cctv.service.cctv_service import CctvService
-from backend.cctv.service.map_service import MapService
+from backend.seoul.handler.cctv_data_handler import CctvDataHandler
+from backend.seoul.model.allocation_request import AllocationRequest
+from backend.seoul.model.district_model import DISTRICTS
+from backend.seoul.service.cctv_service import CctvService
+from backend.seoul.service.map_service import MapService
 
 
 def allocated_counts(html: str) -> dict[str, int]:
