@@ -10,6 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from seoul.controller.cctv_controller import router as cctv_router
+from contact.controller.contact_controller import router as contact_router
+from contact.controller.mailbox_controller import router as mailbox_router
 from launcher.feature.controller.feature_controller import router as feature_router
 from persona.controller.saju_controller import router as saju_router
 from titanic.controller.titanic_controller import router as titanic_router
@@ -138,6 +140,8 @@ def require_frontend(request: Request):
 app.include_router(titanic_router, dependencies=[Depends(require_frontend)])
 app.include_router(saju_router, dependencies=[Depends(require_frontend)])
 app.include_router(cctv_router, dependencies=[Depends(require_frontend)])
+# 이메일 문의는 비로그인 방문자도 쓰므로 Origin 검사만 하고, 반복 발송은 Service 에서 막습니다.
+app.include_router(contact_router, dependencies=[Depends(require_frontend)])
 
 
 async def auth_request(method: str, path: str, *, token=None, body=None):
@@ -199,6 +203,12 @@ async def require_admin(user=Depends(current_user)):
     if not is_admin_user(user):
         raise HTTPException(403, "관리자 권한이 필요합니다.")
     return user
+
+
+# CEO 만수 우편함: 관리자만 문의 목록·본문·첨부파일에 접근할 수 있습니다.
+app.include_router(
+    mailbox_router, dependencies=[Depends(require_frontend), Depends(require_admin)]
+)
 
 
 def today_kst() -> str:

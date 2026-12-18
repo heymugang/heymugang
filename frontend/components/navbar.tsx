@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 import {
   Grip,
   Info,
+  Mail,
   Menu,
   MessageCircle,
   Moon,
   ShieldCheck,
   Sun,
 } from "lucide-react";
+import { ContactMailDialog } from "@/components/contact-mail-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
@@ -229,6 +231,7 @@ export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [lastPathname, setLastPathname] = useState(pathname);
   const menuRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLDivElement>(null);
@@ -413,6 +416,25 @@ export function Navbar() {
                       </span>
                     </a>
                   ))}
+                  <button
+                    type="button"
+                    title="이메일 문의"
+                    aria-label="이메일 문의"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setContactOpen(true);
+                    }}
+                    className="group relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <Mail className="size-5" strokeWidth={1.8} aria-hidden="true" />
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute left-full ml-2 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                    >
+                      이메일 문의
+                    </span>
+                  </button>
                 </nav>
               </div>
             </div>
@@ -528,6 +550,8 @@ export function Navbar() {
           </div>
         </section>
       )}
+
+      <ContactMailDialog open={contactOpen} onOpenChange={setContactOpen} />
     </header>
   );
 }

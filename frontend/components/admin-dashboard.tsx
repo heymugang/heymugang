@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { HeymugangOffice } from "@/components/heymugang-office";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +36,7 @@ export function AdminDashboard({ email }: { email: string }) {
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [mailUnread, setMailUnread] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -134,6 +136,12 @@ export function AdminDashboard({ email }: { email: string }) {
                 onClick={() => setActiveTab(item.id)}
               >
                 {item.label}
+                {item.id === "dashboard" && mailUnread > 0 && (
+                  <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">
+                    {mailUnread > 99 ? "99+" : mailUnread}
+                    <span className="sr-only">통의 새 메일</span>
+                  </span>
+                )}
               </Button>
             );
           })}
@@ -171,7 +179,14 @@ export function AdminDashboard({ email }: { email: string }) {
                     </p>
                   )}
 
-                  <div className="mt-8 grid max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
+                  <div className="mt-8">
+                    <HeymugangOffice
+                      onUnreadCountChange={setMailUnread}
+                      onUnauthorized={onUnauthorized}
+                    />
+                  </div>
+
+                  <div className="mt-10 grid max-w-3xl grid-cols-1 gap-8 sm:grid-cols-2">
                     <div className="flex flex-col items-center justify-center border border-foreground/70 bg-background px-6 py-8 text-center">
                       <span className="text-sm font-medium">오늘 방문자</span>
                       <span className="my-3 text-4xl font-bold tracking-tight">
