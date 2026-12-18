@@ -1,0 +1,255 @@
+{
+  "source": "OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "license_url": "https://www.openstreetmap.org/copyright",
+  "stations": [
+    {
+      "name": "성동",
+      "district": "성동구",
+      "lat": 37.538028,
+      "lng": 127.052158,
+      "osm_type": "node",
+      "osm_id": 368601822
+    },
+    {
+      "name": "서부",
+      "district": "은평구",
+      "lat": 37.5891342,
+      "lng": 126.9184158,
+      "osm_type": "node",
+      "osm_id": 368601856
+    },
+    {
+      "name": "구로",
+      "district": "구로구",
+      "lat": 37.491889,
+      "lng": 126.856376,
+      "osm_type": "node",
+      "osm_id": 368601844
+    },
+    {
+      "name": "은평",
+      "district": "은평구",
+      "lat": 37.6239063,
+      "lng": 126.9166281,
+      "osm_type": "node",
+      "osm_id": 368601485
+    },
+    {
+      "name": "용산",
+      "district": "용산구",
+      "lat": 37.5411522,
+      "lng": 126.9677416,
+      "osm_type": "node",
+      "osm_id": 5614645028
+    },
+    {
+      "name": "중랑",
+      "district": "중랑구",
+      "lat": 37.606251,
+      "lng": 127.078173,
+      "osm_type": "node",
+      "osm_id": 368601609
+    },
+    {
+      "name": "서초",
+      "district": "서초구",
+      "lat": 37.488567,
+      "lng": 127.01941,
+      "osm_type": "node",
+      "osm_id": 368601693
+    },
+    {
+      "name": "종암",
+      "district": "성북구",
+      "lat": 37.6020575,
+      "lng": 127.032176,
+      "osm_type": "node",
+      "osm_id": 1855172667
+    },
+    {
+      "name": "강북",
+      "district": "강북구",
+      "lat": 37.620161,
+      "lng": 127.0282,
+      "osm_type": "node",
+      "osm_id": 368601742
+    },
+    {
+      "name": "강동",
+      "district": "강동구",
+      "lat": 37.5298016,
+      "lng": 127.1243425,
+      "osm_type": "node",
+      "osm_id": 1811621047
+    },
+    {
+      "name": "동작",
+      "district": "동작구",
+      "lat": 37.480472,
+      "lng": 126.979667,
+      "osm_type": "node",
+      "osm_id": 368601612
+    },
+    {
+      "name": "중부",
+      "district": "중구",
+      "lat": 37.5600438,
+      "lng": 126.9797142,
+      "osm_type": "node",
+      "osm_id": 14025346474
+    },
+    {
+      "name": "혜화",
+      "district": "종로구",
+      "lat": 37.5707317,
+      "lng": 127.0016721,
+      "osm_type": "node",
+      "osm_id": 368601833
+    },
+    {
+      "name": "방배",
+      "district": "서초구",
+      "lat": 37.4946626,
+      "lng": 126.9832769,
+      "osm_type": "node",
+      "osm_id": 368601790
+    },
+    {
+      "name": "종로",
+      "district": "종로구",
+      "lat": 37.5705367,
+      "lng": 126.9889271,
+      "osm_type": "node",
+      "osm_id": 368601706
+    },
+    {
+      "name": "금천",
+      "district": "금천구",
+      "lat": 37.467291,
+      "lng": 126.896602,
+      "osm_type": "node",
+      "osm_id": 368601880
+    },
+    {
+      "name": "관악",
+      "district": "관악구",
+      "lat": 37.470352,
+      "lng": 126.930578,
+      "osm_type": "node",
+      "osm_id": 368601745
+    },
+    {
+      "name": "노원",
+      "district": "노원구",
+      "lat": 37.6645624,
+      "lng": 127.0636281,
+      "osm_type": "node",
+      "osm_id": 368601837
+    },
+    {
+      "name": "광진",
+      "district": "광진구",
+      "lat": 37.5338022,
+      "lng": 127.0715678,
+      "osm_type": "node",
+      "osm_id": 3710259725
+    },
+    {
+      "name": "마포",
+      "district": "마포구",
+      "lat": 37.540017,
+      "lng": 126.942486,
+      "osm_type": "node",
+      "osm_id": 368601930
+    },
+    {
+      "name": "성북",
+      "district": "성북구",
+      "lat": 37.616077,
+      "lng": 127.008508,
+      "osm_type": "node",
+      "osm_id": 368601925
+    },
+    {
+      "name": "영등포",
+      "district": "영등포구",
+      "lat": 37.518008,
+      "lng": 126.907419,
+      "osm_type": "node",
+      "osm_id": 368602026
+    },
+    {
+      "name": "동대문",
+      "district": "동대문구",
+      "lat": 37.596439,
+      "lng": 127.068022,
+      "osm_type": "node",
+      "osm_id": 368602036
+    },
+    {
+      "name": "강서",
+      "district": "강서구",
+      "lat": 37.5623742,
+      "lng": 126.8083173,
+      "osm_type": "node",
+      "osm_id": 368602060
+    },
+    {
+      "name": "남대문",
+      "district": "중구",
+      "lat": 37.5490098,
+      "lng": 126.9685671,
+      "osm_type": "node",
+      "osm_id": 4410934956
+    },
+    {
+      "name": "송파",
+      "district": "송파구",
+      "lat": 37.5020332,
+      "lng": 127.1270483,
+      "osm_type": "way",
+      "osm_id": 169917386
+    },
+    {
+      "name": "양천",
+      "district": "양천구",
+      "lat": 37.5352022,
+      "lng": 126.8786057,
+      "osm_type": "way",
+      "osm_id": 261417689
+    },
+    {
+      "name": "서대문",
+      "district": "서대문구",
+      "lat": 37.5648588,
+      "lng": 126.966866,
+      "osm_type": "way",
+      "osm_id": 463187722
+    },
+    {
+      "name": "도봉",
+      "district": "도봉구",
+      "lat": 37.653659,
+      "lng": 127.0525779,
+      "osm_type": "way",
+      "osm_id": 471517455
+    },
+    {
+      "name": "강남",
+      "district": "강남구",
+      "lat": 37.509338,
+      "lng": 127.0670851,
+      "osm_type": "way",
+      "osm_id": 602150678
+    },
+    {
+      "name": "수서",
+      "district": "강남구",
+      "lat": 37.4935909,
+      "lng": 127.0771583,
+      "osm_type": "way",
+      "osm_id": 703087403
+    }
+  ]
+}

@@ -16,7 +16,7 @@ from backend.seoul.service.cctv_service import CctvService
 from backend.seoul.service.preprocess_service import PreprocessService
 
 TOTAL, LOW, HIGH = 1000, 10, 150
-STRATEGY_NAMES = ["equal", "proportional", "weighted", "greedy", "integer_programming"]
+STRATEGY_NAMES = ["equal", "proportional", "weighted", "greedy", "integer_programming", "genetic"]
 
 
 def make_plan(strategy: str = "integer_programming", total: int = TOTAL, low: int = LOW, high: int = HIGH):
@@ -27,7 +27,7 @@ def make_plan(strategy: str = "integer_programming", total: int = TOTAL, low: in
     )
 
 
-# 06. 최적화: 5개 알고리즘이 모두 총합·최소·최대·정수 조건을 지키는지, 정수계획법이 목적함수 최적인지 검증합니다.
+# 06. 최적화: 6개 알고리즘이 모두 총합·최소·최대·정수 조건을 지키는지, 정수계획법이 목적함수 최적인지 검증합니다.
 class TestAllocation:
     @classmethod
     def setup_class(cls):
@@ -38,9 +38,9 @@ class TestAllocation:
     def units(self, name: str) -> list[int]:
         return [item.allocated_count for item in self.results[name].allocations]
 
-    def test_registry_has_five_strategies(self):
+    def test_registry_has_six_strategies(self):
         assert sorted(STRATEGIES) == sorted(STRATEGY_NAMES)
-        assert "genetic" not in STRATEGIES
+        assert "genetic" in STRATEGIES
 
     @pytest.mark.parametrize("name", STRATEGY_NAMES)
     def test_constraints(self, name):
@@ -78,6 +78,11 @@ class TestAllocation:
         pairs = sorted(zip(self.plan.crime_counts, self.units("proportional")))
         assert all(left[1] <= right[1] for left, right in zip(pairs, pairs[1:]))
 
+    def test_genetic_reproducible(self):
+        result = self.service.run(replace(self.plan, strategy="genetic"))
+        assert result == self.results["genetic"]
+        assert result.objective_value >= self.results["weighted"].objective_value
+
     def test_after_count(self):
         for item in self.results["integer_programming"].allocations:
             assert item.cctv_count_after == item.cctv_count + item.allocated_count
@@ -85,7 +90,7 @@ class TestAllocation:
     def test_compare_sorted_by_objective(self):
         comparisons = self.service.compare(self.plan)
         values = [item.objective_value for item in comparisons]
-        assert len(comparisons) == 5 and values == sorted(values, reverse=True)
+        assert len(comparisons) == 6 and values == sorted(values, reverse=True)
 
     @pytest.mark.parametrize("name", STRATEGY_NAMES)
     def test_other_conditions(self, name):
@@ -151,7 +156,7 @@ class TestBuilderAndRequest:
 
     def test_request_validation(self):
         # Pydantic 은 자료형·범위만 검증(422), 조건 간 관계는 Handler 가 검증(400)
-        for bad in ({"strategy": "genetic"}, {"plan_year": 2025}, {"plan_year": 2036}, {"total_units": 0}, {"max_units": 0}):
+        for bad in ({"strategy": "unknown"}, {"plan_year": 2025}, {"plan_year": 2036}, {"total_units": 0}, {"max_units": 0}):
             with pytest.raises(ValidationError):
                 AllocationRequest(**bad)
         for infeasible in ({"min_units": 200, "max_units": 150}, {"total_units": 100}):

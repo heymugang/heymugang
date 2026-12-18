@@ -64,24 +64,51 @@ export function ScatterPlot({
   yLabel,
   formatX,
   formatY,
+  regression = false,
 }: {
   points: ScatterPoint[];
   xLabel: string;
   yLabel: string;
   formatX: (value: number) => string;
   formatY: (value: number) => string;
+  regression?: boolean;
 }) {
   if (points.length === 0) {
     return <p className="text-sm text-muted-foreground">표시할 값이 없습니다.</p>;
   }
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
+  const n = points.length;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+
+  const sxx = xs.reduce((sum, x) => sum + (x - mx) ** 2, 0);
+  const syy = ys.reduce((sum, y) => sum + (y - my) ** 2, 0);
+  const sxy = points.reduce((sum, p) => sum + (p.x - mx) * (p.y - my), 0);
+
+  const r = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
+  const slope = sxx > 0 ? sxy / sxx : 0;
+  const predict = (x: number) => my + slope * (x - mx);
+
+  const residual = points.reduce((sum, p) => sum + (p.y - predict(p.x)) ** 2, 0);
+  const tValues = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069];
+
+  const band = regression && n > 2 && sxx > 0
+    ? Array.from({ length: 40 }, (_, i) => {
+        const x = Math.min(...xs) + (Math.max(...xs) - Math.min(...xs)) * i / 39;
+        const margin = (tValues[n - 2] ?? 2) *
+          Math.sqrt(residual / (n - 2)) *
+          Math.sqrt(1 / n + (x - mx) ** 2 / sxx);
+        return { x, low: predict(x) - margin, high: predict(x) + margin };
+      })
+    : [];
+
   const pad = (low: number, high: number) => {
     const span = high - low || Math.abs(high) || 1;
     return [low - span * 0.08, high + span * 0.08] as const;
   };
   const [xMin, xMax] = pad(Math.min(...xs), Math.max(...xs));
-  const [yMin, yMax] = pad(Math.min(...ys), Math.max(...ys));
+  const [yMin, yMax] = pad(Math.min(...ys, ...band.map(p => p.low)), Math.max(...ys, ...band.map(p => p.high)));
   const innerWidth = PLOT.width - PLOT.left - PLOT.right;
   const innerHeight = PLOT.height - PLOT.top - PLOT.bottom;
   const sx = (value: number) => PLOT.left + ((value - xMin) / (xMax - xMin)) * innerWidth;
@@ -92,12 +119,12 @@ export function ScatterPlot({
       viewBox={`0 0 ${PLOT.width} ${PLOT.height}`}
       role="img"
       aria-label={`${xLabel}(가로)과 ${yLabel}(세로) 산점도, 자치구 ${points.length}곳`}
-      className="h-auto w-full text-muted-foreground"
+      className="h-auto w-full text-foreground"
     >
       {ticks(yMin, yMax).map((tick) => (
         <g key={`y-${tick}`}>
           <line x1={PLOT.left} x2={PLOT.width - PLOT.right} y1={sy(tick)} y2={sy(tick)} stroke="currentColor" strokeOpacity={0.15} />
-          <text x={PLOT.left - 6} y={sy(tick) + 4} textAnchor="end" fontSize={11} fill="currentColor">
+          <text x={PLOT.left - 6} y={sy(tick) + 4} textAnchor="end" fontSize={14} fill="currentColor">
             {formatY(tick)}
           </text>
         </g>
@@ -105,24 +132,45 @@ export function ScatterPlot({
       {ticks(xMin, xMax).map((tick) => (
         <g key={`x-${tick}`}>
           <line y1={PLOT.top} y2={PLOT.top + innerHeight} x1={sx(tick)} x2={sx(tick)} stroke="currentColor" strokeOpacity={0.15} />
-          <text x={sx(tick)} y={PLOT.top + innerHeight + 16} textAnchor="middle" fontSize={11} fill="currentColor">
+          <text x={sx(tick)} y={PLOT.top + innerHeight + 16} textAnchor="middle" fontSize={14} fill="currentColor">
             {formatX(tick)}
           </text>
         </g>
       ))}
-      <text x={PLOT.left + innerWidth / 2} y={PLOT.height - 6} textAnchor="middle" fontSize={12} fill="currentColor">
+      <text x={PLOT.left + innerWidth / 2} y={PLOT.height - 6} textAnchor="middle" fontSize={15} fill="currentColor">
         {xLabel}
       </text>
       <text
         x={14}
         y={PLOT.top + innerHeight / 2}
         textAnchor="middle"
-        fontSize={12}
+        fontSize={15}
         fill="currentColor"
         transform={`rotate(-90 14 ${PLOT.top + innerHeight / 2})`}
       >
         {yLabel}
       </text>
+      {band.length > 0 && (
+        <>
+          <polygon
+            points={[
+              ...band.map(p => `${sx(p.x)},${sy(p.high)}`),
+              ...[...band].reverse().map(p => `${sx(p.x)},${sy(p.low)}`)
+            ].join(" ")}
+            fill="#a78bfa" opacity={0.18}
+          />
+          <polyline
+            points={band.map(p => `${sx(p.x)},${sy(predict(p.x))}`).join(" ")}
+            fill="none" stroke="#c084fc" strokeWidth={2.5}
+          />
+        </>
+      )}
+      {regression && (
+        <text x={PLOT.left + 8} y={PLOT.top + 15}
+          fontSize={16} fill="currentColor">
+          r = {r === null ? "-" : r.toFixed(2)}
+        </text>
+      )}
       {points.map((point) => (
         <g key={point.label}>
           <rect
@@ -138,7 +186,7 @@ export function ScatterPlot({
             <title>{`${point.label} · ${xLabel} ${formatX(point.x)} · ${yLabel} ${formatY(point.y)}`}</title>
           </rect>
           {point.highlight && (
-            <text x={sx(point.x) + 8} y={sy(point.y) - 7} fontSize={11} className="fill-foreground">
+            <text x={sx(point.x) + 8} y={sy(point.y) - 7} fontSize={14} className="fill-foreground">
               {point.label}
             </text>
           )}

@@ -19,6 +19,7 @@ STRATEGY_LABELS: dict[StrategyName, str] = {
     "weighted": "Weighted",
     "proportional": "Proportional",
     "equal": "Equal",
+    "genetic": "유전 알고리즘",
 }
 # 네이비 바탕, 범례 패널(브랜드 보라 테두리), 좁은 화면에서 450px 범례 축소
 # leaflet.css 가 이 스타일보다 뒤에 로드되므로 .leaflet-container 보다 구체적인 선택자로 배경색을 지정합니다.

@@ -10,6 +10,7 @@ from ..model.allocation_result import DistrictAllocation, StrategyResult, Valida
 from ..strategy.allocation_strategy import AllocationStrategy
 from ..strategy.equal_strategy import EqualStrategy
 from ..strategy.greedy_strategy import GreedyStrategy
+from ..strategy.genetic_strategy import GeneticStrategy
 from ..strategy.integer_programming_strategy import IntegerProgrammingStrategy
 from ..strategy.proportional_strategy import ProportionalStrategy
 from ..strategy.weighted_strategy import WeightedStrategy
@@ -20,7 +21,7 @@ DECIMALS = 6
 STRATEGIES: dict[StrategyName, type[AllocationStrategy]] = {
     strategy.name: strategy
     for strategy in (
-        EqualStrategy, ProportionalStrategy, WeightedStrategy, GreedyStrategy, IntegerProgrammingStrategy,
+        EqualStrategy, ProportionalStrategy, WeightedStrategy, GreedyStrategy, IntegerProgrammingStrategy, GeneticStrategy,
     )
 }
 

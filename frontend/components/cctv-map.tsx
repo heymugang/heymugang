@@ -1,5 +1,11 @@
 "use client";
 
+import { CctvDistrictMap } from "@/components/cctv-district-map";
+
+import { CctvScatterplots } from "@/components/cctv-scatterplots";
+
+import { CctvHeatmaps } from "@/components/cctv-heatmaps";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { CircleAlert, Play, RotateCcw } from "lucide-react";
 import { allocationErrorMessage } from "@/components/cctv-allocation";
@@ -61,6 +67,7 @@ export function CctvMap({
   const [initial] = useState(initialRequest);
   const [form, setForm] = useState<FormValues>(() => toForm(initial));
   const [simulation, setSimulation] = useState<AllocationSimulation | null>(null);
+  const [tab, setTab] = useState("map");
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,12 +99,12 @@ export function CctvMap({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void run(toRequest(form));
+    void run({ ...initial, ...toRequest(form) });
   }
 
   function reset() {
     setForm(toForm(DEFAULT_ALLOCATION_REQUEST));
-    void run(DEFAULT_ALLOCATION_REQUEST);
+    void run({ ...initial, ...DEFAULT_ALLOCATION_REQUEST });
   }
 
   const update = (key: keyof Omit<FormValues, "strategy">) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
@@ -117,54 +124,62 @@ export function CctvMap({
             배분 연도는 설치 계획 연도입니다. 치안 수요 점수는 CCTV 2026년 6월, 범죄·인구 2025년 실측 데이터로 계산하며 미래 예측값이 아닙니다.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+          <div className="grid gap-2">
+            <Label htmlFor="sim-year">배분 연도</Label>
+            <Input id="sim-year" type="number"
+              min={PLAN_YEAR_RANGE.min}
+              max={PLAN_YEAR_RANGE.max}
+              value={form.year}
+              onChange={(e) => update("year")(e.target.value)}
+              required />
+          </div>
+
           {([
-            { id: "sim-year", label: "배분 연도", key: "year", unit: "년", min: PLAN_YEAR_RANGE.min, max: PLAN_YEAR_RANGE.max },
-            { id: "sim-total", label: "신규 설치 목표", key: "total", unit: "대", min: 1, max: undefined },
-            { id: "sim-min", label: "자치구별 최소", key: "min", unit: "대", min: 0, max: undefined },
-            { id: "sim-max", label: "자치구별 최대", key: "max", unit: "대", min: 1, max: undefined },
+            { key: "total", label: "신규 설치 목표", min: 1, max: 5000 },
+            { key: "min", label: "자치구별 최소", min: 0, max: 500 },
+            { key: "max", label: "자치구별 최대", min: 1, max: 500 },
           ] as const).map((field) => (
-            <div key={field.id} className="grid gap-1.5">
-              <Label htmlFor={field.id} className="text-xs">
-                {field.label} <span className="text-muted-foreground">({field.unit})</span>
-              </Label>
-              <Input
-                id={field.id}
-                type="number"
-                inputMode="numeric"
-                step={1}
+            <div key={field.key} className="grid gap-2">
+              <Label htmlFor={`sim-${field.key}`}>{field.label}</Label>
+              <span className="font-bold tabular-nums">
+                {formatNumber(Number(form[field.key]))}대
+              </span>
+              <input
+                id={`sim-${field.key}`}
+                type="range"
                 min={field.min}
-                max={field.max}
-                required
+                max={Math.max(field.max, Number(initial[
+                  field.key === "total" ? "total_units" :
+                  field.key === "min" ? "min_units" : "max_units"
+                ]))}
+                step={1}
                 value={form[field.key]}
-                onChange={(event) => update(field.key)(event.target.value)}
-                className="rounded-none border-2"
+                onChange={(e) => update(field.key)(e.target.value)}
+                className="w-full cursor-pointer accent-violet-500"
               />
             </div>
           ))}
-        </div>
-        <fieldset>
-          <legend className="mb-2 text-xs font-medium">배분 전략</legend>
-          <div className="flex flex-wrap gap-2">
-            {STRATEGIES.map((item) => (
-              <label
-                key={item.name}
-                title={item.description}
-                className="flex min-h-9 cursor-pointer items-center gap-2 border-2 border-border px-3 text-sm transition-colors hover:border-violet-400 has-checked:border-violet-400 has-checked:bg-violet-400/15 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-ring"
-              >
-                <input
-                  type="radio"
-                  name="sim-strategy"
-                  value={item.name}
-                  checked={form.strategy === item.name}
-                  onChange={() => setForm((prev) => ({ ...prev, strategy: item.name }))}
-                  className="size-4 accent-violet-500"
-                />
-                {item.label}
-              </label>
-            ))}
+
+          <div className="grid gap-2">
+            <Label htmlFor="sim-strategy">배분 전략</Label>
+            <select
+              id="sim-strategy"
+              value={form.strategy}
+              onChange={(e) => setForm(prev => ({
+                ...prev, strategy: e.target.value as StrategyName
+              }))}
+              className="w-full border-2 border-border bg-background p-2 text-sm"
+            >
+              {STRATEGIES.map(item => (
+                <option key={item.name} value={item.name}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
-        </fieldset>
+        </div>
+
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending} className="rounded-none">
             <Play aria-hidden="true" />
@@ -177,7 +192,33 @@ export function CctvMap({
         </div>
       </form>
 
-      <div aria-live="polite" className="grid gap-4">
+      <div className="flex gap-2 border-b border-border">
+        {[
+          { id: "map", label: "자치구 지도" },
+          { id: "scatter", label: "범죄 상관관계" },
+          { id: "heatmap", label: "유형별 히트맵" },
+        ].map(item => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`px-4 py-3 text-sm border-b-2 ${
+              tab === item.id
+                ? "border-violet-400 text-violet-400 font-bold"
+                : "border-transparent text-muted-foreground"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "scatter" && <CctvScatterplots />}
+
+      {tab === "heatmap" && <CctvHeatmaps />}
+
+      <div aria-live="polite" className={tab === "map" ? "grid gap-4" : "hidden"}>
         {error && (
           <p role="alert" className="flex items-start gap-2 border-2 border-destructive/60 p-3 text-sm text-destructive">
             <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -201,8 +242,11 @@ export function CctvMap({
           </dl>
         )}
 
+        {tab === "map" && <CctvDistrictMap />}
+
+        <h3 className="font-bold">CCTV 추가 배분 시뮬레이션 지도</h3>
         <figure className={`relative overflow-hidden ${PIXEL_PANEL}`}>
-          {map && active ? (
+          {map && active && tab === "map" ? (
             <iframe
               // Folium 이 만든 독립 HTML 을 sandbox(스크립트만 허용, 사이트와 다른 출처)로 격리해 표시합니다.
               srcDoc={map.html}

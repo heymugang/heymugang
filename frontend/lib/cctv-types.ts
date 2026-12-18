@@ -86,7 +86,7 @@ export type CctvMetrics = {
 };
 
 // POST /cctv → backend/cctv/model/allocation_request.py, allocation_result.py
-export type StrategyName = "equal" | "proportional" | "weighted" | "greedy" | "integer_programming";
+export type StrategyName = "equal" | "proportional" | "weighted" | "greedy" | "integer_programming" | "genetic";
 
 export type AllocationRequest = {
   plan_year: number; // 설치 계획 연도(라벨). 분석 데이터 시점은 바뀌지 않습니다.
@@ -203,6 +203,7 @@ export const STRATEGIES: { name: StrategyName; label: string; description: strin
   { name: "greedy", label: "Greedy", description: "남은 1대씩 수요 점수가 가장 높은 구에 배분" },
   { name: "weighted", label: "Weighted", description: "치안 수요 점수에 비례해 배분" },
   { name: "proportional", label: "Proportional", description: "2025년 범죄 발생 건수에 비례해 배분" },
+  { name: "genetic", label: "유전 알고리즘", description: "선택·교차·돌연변이를 반복하여 배분 결과 탐색" },
   { name: "equal", label: "Equal", description: "모든 자치구에 같은 대수 배분 (기준선)" },
 ];
 

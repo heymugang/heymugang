@@ -1,8 +1,9 @@
+import { CctvGeocoding } from "@/components/cctv-geocoding";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CctvContent } from "@/components/cctv-content";
-import { CctvArchitecture, CctvGeocodingPending, CctvPatterns } from "@/components/cctv-guide";
+import { CctvArchitecture, CctvPatterns } from "@/components/cctv-guide";
 import { Button } from "@/components/ui/button";
 import seoulNight from "@/public/cctv-seoul-night.png";
 
@@ -29,7 +30,7 @@ export default function CctvPage() {
             className="object-cover object-left [image-rendering:pixelated] sm:object-center"
           />
         </section>
-        <CctvContent geocoding={<CctvGeocodingPending />} architecture={<CctvArchitecture />} patterns={<CctvPatterns />} />
+        <CctvContent geocoding={<CctvGeocoding />} architecture={<CctvArchitecture />} patterns={<CctvPatterns />} />
       </div>
     </div>
   );

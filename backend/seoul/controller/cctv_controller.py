@@ -38,3 +38,13 @@ def render_map(data: AllocationRequest) -> AllocationMap:
 @router.post("/simulation")
 def simulate(data: AllocationRequest) -> AllocationSimulation:
     return CctvService().simulate(data)
+
+
+from .geocoding_controller import router as geocoding_router
+router.include_router(geocoding_router)
+
+
+@router.get("/district-boundaries")
+def district_boundaries():
+    from ..handler.cctv_data_handler import CctvDataHandler
+    return CctvDataHandler().read_district_geojson()

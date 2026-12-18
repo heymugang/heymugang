@@ -31,7 +31,7 @@ class TestSimulation:
         assert allocation.district_count == 25 and self.default.map.district_count == 25
         assert allocation.total_units == 1000 and allocation.result.strategy == "integer_programming"
         assert all(check.passed for check in allocation.condition_checks)
-        assert len(allocation.comparisons) == 5
+        assert len(allocation.comparisons) == 6
 
     def test_map_matches_allocation(self):
         expected = {item.district: item.allocated_count for item in self.default.allocation.result.allocations}
@@ -46,7 +46,7 @@ class TestSimulation:
         assert any("실측 데이터" in text and "예측값이 아닙니다" in text for text in other.allocation.limitations)
         assert "2030" in other.map.html  # 범례 캡션의 계획 연도
 
-    @pytest.mark.parametrize("strategy", ["equal", "proportional", "weighted", "greedy", "integer_programming"])
+    @pytest.mark.parametrize("strategy", ["equal", "proportional", "weighted", "greedy", "integer_programming", "genetic"])
     def test_custom_conditions(self, strategy):
         request = AllocationRequest(plan_year=2028, total_units=800, min_units=20, max_units=60, strategy=strategy)
         simulation = self.service.simulate(request)
