@@ -1,5 +1,7 @@
 "use client";
 
+import { CctvDistrictResults } from "@/components/cctv-district-results";
+
 import { CctvDistrictMap } from "@/components/cctv-district-map";
 
 import { CctvScatterplots } from "@/components/cctv-scatterplots";
@@ -107,7 +109,19 @@ export function CctvMap({
     void run({ ...initial, ...DEFAULT_ALLOCATION_REQUEST });
   }
 
-  const update = (key: keyof Omit<FormValues, "strategy">) => (value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const update = (key: keyof Omit<FormValues, "strategy">) => (value: string) => {
+    setForm(prev => {
+      const next = { ...prev, [key]: value };
+
+      if (key !== "year") {
+        const total = Number(next.total);
+        next.min = String(Math.min(Number(next.min), Math.floor(total / 25)));
+        next.max = String(Math.max(Number(next.max), Math.ceil(total / 25)));
+      }
+
+      return next;
+    });
+  };
   const allocation = simulation?.allocation;
   const map = simulation?.map;
   const rows = allocation
@@ -148,10 +162,10 @@ export function CctvMap({
               <input
                 id={`sim-${field.key}`}
                 type="range"
-                min={field.min}
-                max={Math.max(field.max, Number(initial[
+                min={field.key === "max" ? Math.ceil(Number(form.total) / 25) : field.min}
+                max={field.key === "min" ? Math.floor(Number(form.total) / 25) : Math.max(field.max, Number(initial[
                   field.key === "total" ? "total_units" :
-                  field.key === "min" ? "min_units" : "max_units"
+                  "max_units"
                 ]))}
                 step={1}
                 value={form[field.key]}
@@ -191,6 +205,8 @@ export function CctvMap({
           </Button>
         </div>
       </form>
+
+      {allocation && <CctvDistrictResults allocation={allocation} />}
 
       <div className="flex gap-2 border-b border-border">
         {[
