@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, MoonStar } from "lucide-react";
 import { HomeSearch } from "@/components/home-search";
 import { Card } from "@/components/ui/card";
+import seoulNight from "@/public/cctv-seoul-night.png";
 import mugangAvatar from "@/public/mugang-avatar.jpg";
 import titanicHero from "@/public/titanic-hero.jpg";
 
@@ -69,6 +70,21 @@ export default function HomePage() {
               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-950 via-violet-900 to-rose-900">
                 <MoonStar className="size-16 text-amber-200" aria-hidden="true" />
               </div>
+            }
+          />
+          <FeatureCard
+            href="/cctv"
+            category="최적화"
+            title="서울시 CCTV 배분 추천"
+            description="자치구별 범죄·인구·CCTV 데이터로 치안 수요를 계산하고, 5가지 알고리즘으로 CCTV 1,000대를 나눠 보세요."
+            tags={["공공데이터", "치안 수요 점수", "정수계획법"]}
+            media={
+              <Image
+                src={seoulNight}
+                alt="남산타워와 한강이 보이는 서울 야경을 CCTV가 비추는 픽셀아트"
+                sizes="(max-width: 640px) 100vw, 384px"
+                className="h-full w-full object-cover object-left [image-rendering:pixelated]"
+              />
             }
           />
         </div>

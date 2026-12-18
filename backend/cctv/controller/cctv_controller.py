@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
-from ..model.cctv_model import CctvRequest, CctvResult, CctvSummary
+from ..model.allocation_request import AllocationRequest
+from ..model.allocation_result import AllocationMap, AllocationResult
+from ..model.cctv_model import CctvSummary
+from ..model.metric_model import CctvMetrics
 from ..service.cctv_service import CctvService
 
-# Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답 반환만 합니다.
+# Router 는 요청 수신, Pydantic 입력 검증, Service(Facade) 호출, 응답 반환만 합니다.
 router = APIRouter(prefix="/cctv", tags=["cctv"])
 
 
@@ -12,6 +15,16 @@ def read_summary() -> CctvSummary:
     return CctvService().read_summary()
 
 
+@router.get("/metrics")
+def read_metrics() -> CctvMetrics:
+    return CctvService().read_metrics()
+
+
 @router.post("")
-def create(data: CctvRequest) -> CctvResult:
-    return CctvService().create(data)
+def allocate(data: AllocationRequest) -> AllocationResult:
+    return CctvService().allocate(data)
+
+
+@router.post("/map")
+def render_map(data: AllocationRequest) -> AllocationMap:
+    return CctvService().render_map(data)

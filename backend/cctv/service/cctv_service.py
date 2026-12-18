@@ -1,29 +1,133 @@
 import logging
+from collections.abc import Callable
+from typing import NamedTuple, TypeVar
 
+import pandas as pd
 from fastapi import HTTPException
 
-from ..model.cctv_model import CctvRequest, CctvResult, CctvSummary
+from ..builder.allocation_builder import AllocationBuilder
+from ..handler.cctv_data_handler import DISTRICT_GEOJSON_SOURCE
+from ..model.allocation_request import AllocationPlan, AllocationRequest
+from ..model.allocation_result import AllocationMap, AllocationResult
+from ..model.cctv_model import CctvSummary, DistrictData
+from ..model.metric_model import CctvMetrics, DemandWeights
+from .allocation_service import AllocationService
+from .analysis_service import AnalysisService
+from .map_service import DistrictMapRow, MapService
+from .preprocess_service import CctvDataset, PreprocessService
 
 logger = logging.getLogger("uvicorn.error")
-NOT_IMPLEMENTED_DETAIL = "아직 구현되지 않은 기능입니다."
+T = TypeVar("T")
+
+
+class PreparedAllocation(NamedTuple):
+    dataset: CctvDataset
+    scored: pd.DataFrame  # 지표·수요 점수가 붙은 자치구 25행
+    plan: AllocationPlan
+    analysis: AnalysisService
 
 
 class CctvService:
-    """Use case: 데이터 소스 접근, 검증, 필드 매핑과 가공을 맡고 Router 에는 응답 모델만 돌려줍니다."""
+    """Facade: Router 가 부르는 단일 진입점.
+
+    전처리(PreprocessService) → 지표 분석(AnalysisService) → 배분 조건 구성(AllocationBuilder)
+    → 알고리즘 실행·검증(AllocationService) 흐름을 조율하고 응답 모델만 돌려줍니다.
+    """
+
+    def __init__(self):
+        pass
 
     def read_summary(self) -> CctvSummary:
-        raw = self._load()
-        # 원본 키 → 응답 키(snake_case) 매핑은 Service 에서만 합니다.
-        return CctvSummary(item_count=len(raw))
+        def run() -> CctvSummary:
+            dataset = PreprocessService().load_dataset()
+            districts = [DistrictData(**row) for row in dataset.districts.to_dict("records")]
+            return CctvSummary(
+                district_count=len(districts),
+                cctv_total=sum(item.cctv_count for item in districts),
+                crime_total=sum(item.crime_count for item in districts),
+                population_total=sum(item.population for item in districts),
+                sources=dataset.sources,
+                districts=districts,
+            )
 
-    def create(self, data: CctvRequest) -> CctvResult:
-        # 저장·외부 호출 등 실제 처리를 구현한 뒤 프론트엔드에 필요한 최소 필드만 돌려줍니다.
-        raise HTTPException(501, NOT_IMPLEMENTED_DETAIL)
+        return self._guard(run)
 
-    def _load(self) -> list[dict[str, str]]:
-        """실제 데이터 소스(파일, 외부 API, Supabase 등)에서 원본 행을 읽습니다.
+    def read_metrics(self, weights: DemandWeights | None = None) -> CctvMetrics:
+        return self._guard(
+            lambda: AnalysisService().read_metrics(PreprocessService().load_dataset(), weights or DemandWeights()),
+        )
 
-        구현 전에는 가짜 데이터를 돌려주지 않고 501 로 실패합니다.
-        외부 오류 원문(키, 토큰이 섞인 URL 등)은 응답·로그에 남기지 않습니다.
-        """
-        raise HTTPException(501, NOT_IMPLEMENTED_DETAIL)
+    @staticmethod
+    def _prepare(request: AllocationRequest) -> PreparedAllocation:
+        """전처리 → 수요 점수 → 배분 조건(Builder) 까지 배분·지도가 함께 쓰는 단계."""
+        analysis = AnalysisService()
+        dataset = PreprocessService().load_dataset()
+        scored = analysis.scored_districts(dataset, request.weights)
+        plan = (
+            AllocationBuilder()
+            .districts(scored)
+            .total_units(request.total_units)
+            .bounds(request.min_units, request.max_units)
+            .strategy(request.strategy)
+            .build()
+        )
+        return PreparedAllocation(dataset, scored, plan, analysis)
+
+    def render_map(self, request: AllocationRequest) -> AllocationMap:
+        def run() -> AllocationMap:
+            prepared = self._prepare(request)
+            result = AllocationService().run(prepared.plan)  # 검증 체인을 통과한 배분만 지도에 그립니다.
+            source = prepared.scored.set_index("district")
+            rows: list[DistrictMapRow] = [
+                {
+                    "district": item.district,
+                    "population": int(source.at[item.district, "population"]),
+                    "crime_count": int(source.at[item.district, "crime_count"]),
+                    "cctv_count": item.cctv_count,
+                    "demand_score": item.demand_score,
+                    "demand_rank": item.demand_rank,
+                    "allocated_count": item.allocated_count,
+                }
+                for item in result.allocations
+            ]
+            return AllocationMap(
+                strategy=result.strategy,
+                total_allocated=result.total_allocated,
+                district_count=len(rows),
+                max_allocated=result.max_allocated,
+                boundary_source=DISTRICT_GEOJSON_SOURCE,
+                html=MapService().render(rows, result.strategy, prepared.plan.max_units),
+            )
+
+        return self._guard(run)
+
+    def allocate(self, request: AllocationRequest) -> AllocationResult:
+        def run() -> AllocationResult:
+            dataset, _, plan, analysis = self._prepare(request)
+            allocation = AllocationService()
+            return AllocationResult(
+                total_units=plan.total_units,
+                min_units=plan.min_units,
+                max_units=plan.max_units,
+                weights=request.weights,
+                result=allocation.run(plan),
+                comparisons=allocation.compare(plan),
+                limitations=[
+                    "목적함수(Σ 수요 점수 × 배분 대수)가 선형이라 정수계획법 최적해는 수요 점수가 높은 구부터 "
+                    "최대 대수를 채우는 형태가 되며, 같은 목적함수를 쓰는 Greedy 와 결과가 같습니다.",
+                    "Proportional 은 2025년 범죄 발생 건수, Weighted 는 치안 수요 점수에 비례한 배분입니다.",
+                    "기존 설치 대수는 수요 점수의 CCTV 부족도로만 반영되며, 배분 후 재계산은 하지 않습니다.",
+                    *analysis.limitations(analysis.crime_type_metrics(dataset.crime_by_type)),
+                ],
+            )
+
+        return self._guard(run)
+
+    @staticmethod
+    def _guard(action: Callable[[], T]) -> T:
+        """데이터 검증·배분 제약 위반(ValueError)은 상세를 서버 로그에만 남기고 500 으로 응답합니다."""
+        try:
+            return action()
+        except ValueError as error:
+            logger.error("cctv processing failed: %s", error)
+            raise HTTPException(500, "CCTV 데이터 처리에 실패했습니다.") from None
