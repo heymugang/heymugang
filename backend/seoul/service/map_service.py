@@ -15,10 +15,10 @@ SEOUL_CENTER = (37.5636, 126.9869)
 COLOR_STEPS = ["#f1ecfd", "#d4c4f6", "#ad8fea", "#8460d8", "#5b33b4", "#36137a"]
 STRATEGY_LABELS: dict[StrategyName, str] = {
     "integer_programming": "정수계획법",
-    "greedy": "Greedy",
-    "weighted": "Weighted",
-    "proportional": "Proportional",
-    "equal": "Equal",
+    "greedy": "탐욕 알고리즘",
+    "weighted": "가중치 배분",
+    "proportional": "비례 배분",
+    "equal": "균등 배분",
     "genetic": "유전 알고리즘",
 }
 # 네이비 바탕, 범례 패널(브랜드 보라 테두리), 좁은 화면에서 450px 범례 축소

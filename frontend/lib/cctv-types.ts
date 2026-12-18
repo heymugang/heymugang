@@ -200,11 +200,11 @@ export const METRIC_LABELS: Record<string, string> = {
 
 export const STRATEGIES: { name: StrategyName; label: string; description: string }[] = [
   { name: "integer_programming", label: "정수계획법", description: "Σ 수요 점수 × 배분 대수를 최대화하는 최적해 (핵심)" },
-  { name: "greedy", label: "Greedy", description: "남은 1대씩 수요 점수가 가장 높은 구에 배분" },
-  { name: "weighted", label: "Weighted", description: "치안 수요 점수에 비례해 배분" },
-  { name: "proportional", label: "Proportional", description: "2025년 범죄 발생 건수에 비례해 배분" },
+  { name: "greedy", label: "탐욕 알고리즘", description: "남은 1대씩 수요 점수가 가장 높은 구에 배분" },
+  { name: "weighted", label: "가중치 배분", description: "치안 수요 점수에 비례해 배분" },
+  { name: "proportional", label: "비례 배분", description: "2025년 범죄 발생 건수에 비례해 배분" },
   { name: "genetic", label: "유전 알고리즘", description: "선택·교차·돌연변이를 반복하여 배분 결과 탐색" },
-  { name: "equal", label: "Equal", description: "모든 자치구에 같은 대수 배분 (기준선)" },
+  { name: "equal", label: "균등 배분", description: "모든 자치구에 같은 대수 배분 (기준선)" },
 ];
 
 export const strategyLabel = (name: StrategyName) =>
