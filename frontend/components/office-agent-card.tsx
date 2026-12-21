@@ -13,6 +13,8 @@ type OfficeAgentCardProps = {
   isMock: boolean;
   /** 카드 오른쪽 위 알림(새 메일 등) */
   notice?: ReactNode;
+  /** true: 팝업 대신 다른 페이지로 이동(만수도령 → 사주 요청 관리) */
+  navigates?: boolean;
   onClick: () => void;
 };
 
@@ -26,12 +28,12 @@ export function StatusBadge({ status }: { status: AgentStatus }) {
   );
 }
 
-export function OfficeAgentCard({ agent, name, role, badge, status, isMock, notice, onClick }: OfficeAgentCardProps) {
+export function OfficeAgentCard({ agent, name, role, badge, status, isMock, notice, navigates, onClick }: OfficeAgentCardProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-haspopup="dialog"
+      aria-haspopup={navigates ? undefined : "dialog"}
       className="group relative flex w-full items-center gap-3 rounded-xl border-2 border-violet-500/25 bg-card p-3 text-left shadow-[3px_3px_0_0_oklch(0.7_0.15_295/0.35)] transition-all outline-none hover:-translate-y-0.5 hover:border-violet-500/70 hover:shadow-[4px_4px_0_0_oklch(0.7_0.15_295/0.7)] focus-visible:border-violet-500 focus-visible:ring-3 focus-visible:ring-violet-500/30 dark:bg-[#211a33]"
     >
       <span

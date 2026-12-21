@@ -180,6 +180,42 @@ const CEO_MANSU: Sprite = {
   },
 };
 
+// 만수도령: 검은 갓(보라 띠)을 쓴 하얀 강아지, 늘어진 귀, 흰 동정과 분홍 고름을 단 보라색 한복
+const MANSU_DORYEONG: Sprite = {
+  rows: [
+    "......gggg......",
+    "......ghgg......",
+    "......vvvv......",
+    "GGGGGGGGGGGGGGGG",
+    "kWWkwwwwwwwwkWWk",
+    "kWWkwwwwwwwwkWWk",
+    "kWWkweewweewkWWk",
+    "kWWkweewweewkWWk",
+    "kWWkbwwnnwwbkWWk",
+    "kWWkwwwkkwwwkWWk",
+    ".kk.kwwwwwwk.kk.",
+    ".....kkkkkk.....",
+    "...kvvwwwwvvk...",
+    ".kvvvvvwwvvvvvk.",
+    ".kvVvvvrrvvvVvk.",
+    ".kvVvvvrvvvvVvk.",
+  ],
+  palette: {
+    k: "#2a1f3d",
+    g: "#1d1626",
+    h: "#4a4066",
+    G: "#0f0b16",
+    w: "#fbf8f4",
+    W: "#e4dcd6",
+    e: "#1d1626",
+    n: "#1d1626",
+    b: "#f7a8bb",
+    v: "#9b6bd6",
+    V: "#6d43a8",
+    r: "#f6b8c6",
+  },
+};
+
 export const AGENT_SPRITES: Record<AgentId, Sprite> = {
   manager: MANAGER,
   backend: BACKEND,
@@ -187,6 +223,7 @@ export const AGENT_SPRITES: Record<AgentId, Sprite> = {
   data_analyst: DATA_ANALYST,
   designer: DESIGNER,
   qa: QA,
+  saju: MANSU_DORYEONG,
   ceo_mansu: CEO_MANSU,
 };
 

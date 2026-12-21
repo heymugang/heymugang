@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Info, Mail } from "lucide-react";
 import { OfficeAgentCard, StatusBadge } from "@/components/office-agent-card";
 import { OfficeAgentDialog } from "@/components/office-agent-dialog";
@@ -24,7 +25,10 @@ type HeymugangOfficeProps = {
   onUnauthorized: () => void;
 };
 
+const SAJU_ADMIN_PATH = "/admin/saju";
+
 export function HeymugangOffice({ onUnreadCountChange, onUnauthorized }: HeymugangOfficeProps) {
+  const router = useRouter();
   const [selectedAgent, setSelectedAgent] = useState<OfficeAgent | null>(null);
   const [mailboxOpen, setMailboxOpen] = useState(false);
   const [mail, setMail] = useState<MailState>({ kind: "loading" });
@@ -103,7 +107,7 @@ export function HeymugangOffice({ onUnreadCountChange, onUnauthorized }: Heymuga
       </div>
 
       <div className="relative aspect-[16/10] overflow-hidden rounded-xl border-2 border-violet-500/40 bg-[#1d1830] shadow-[4px_4px_0_0_oklch(0.7_0.15_295/0.5)] sm:aspect-[2/1] lg:aspect-[3/1]">
-        <OfficeScene />
+        <OfficeScene onSajuClick={() => router.push(SAJU_ADMIN_PATH)} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -111,7 +115,8 @@ export function HeymugangOffice({ onUnreadCountChange, onUnauthorized }: Heymuga
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
           <span>
             에이전트 상태는 <strong className="font-semibold text-foreground">임시(Mock) 데이터</strong>입니다. CEO 만수의
-            우편함만 <strong className="font-semibold text-foreground">실시간</strong>으로 연동됩니다.
+            우편함과 만수도령의 사주 요청 관리만 <strong className="font-semibold text-foreground">실시간</strong>으로
+            연동됩니다.
           </span>
         </p>
         <ul aria-label="상태 색상 안내" className="flex flex-wrap gap-3">
@@ -138,7 +143,8 @@ export function HeymugangOffice({ onUnreadCountChange, onUnauthorized }: Heymuga
               role={agent.role}
               status={agent.status}
               isMock={agent.is_mock}
-              onClick={() => setSelectedAgent(agent)}
+              navigates={agent.id === "saju"}
+              onClick={() => (agent.id === "saju" ? router.push(SAJU_ADMIN_PATH) : setSelectedAgent(agent))}
             />
           </li>
         ))}

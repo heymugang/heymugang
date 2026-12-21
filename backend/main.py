@@ -13,6 +13,7 @@ from seoul.controller.cctv_controller import router as cctv_router
 from contact.controller.contact_controller import router as contact_router
 from contact.controller.mailbox_controller import router as mailbox_router
 from launcher.feature.controller.feature_controller import router as feature_router
+from persona.controller.saju_admin_controller import router as saju_admin_router
 from persona.controller.saju_controller import router as saju_router
 from titanic.controller.titanic_controller import router as titanic_router
 
@@ -208,6 +209,10 @@ async def require_admin(user=Depends(current_user)):
 # CEO 만수 우편함: 관리자만 문의 목록·본문·첨부파일에 접근할 수 있습니다.
 app.include_router(
     mailbox_router, dependencies=[Depends(require_frontend), Depends(require_admin)]
+)
+# 만수도령 사주 요청 관리: 관리자만 요청 현황 조회·처리 상태 변경을 할 수 있습니다.
+app.include_router(
+    saju_admin_router, dependencies=[Depends(require_frontend), Depends(require_admin)]
 )
 
 

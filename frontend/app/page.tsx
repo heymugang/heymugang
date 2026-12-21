@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MoonStar } from "lucide-react";
 import { HomeSearch } from "@/components/home-search";
 import { Card } from "@/components/ui/card";
 import seoulNight from "@/public/cctv-seoul-night.png";
@@ -28,7 +27,7 @@ export default function HomePage() {
         <HomeSearch />
       </section>
 
-      <section className="mt-28 flex w-full max-w-3xl flex-col items-center">
+      <section className="mt-28 flex w-full max-w-6xl flex-col items-center">
         <div className="mb-10 flex items-center gap-4">
           <Image
             src={mugangAvatar}
@@ -44,7 +43,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="grid w-full gap-6 sm:grid-cols-2">
+        {/* PC 3열, 태블릿 2열, 모바일 1열. 서비스가 늘어나면 자동으로 다음 줄에 배치되고 모든 줄의 높이가 같습니다. */}
+        <ul className="grid w-full auto-rows-fr grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             href="/titanic"
             category="머신러닝"
@@ -55,7 +55,7 @@ export default function HomePage() {
               <Image
                 src={titanicHero}
                 alt="노을 진 바다 위의 타이타닉호"
-                sizes="(max-width: 640px) 100vw, 384px"
+                sizes={CARD_IMAGE_SIZES}
                 className="h-full w-full object-cover"
               />
             }
@@ -63,12 +63,20 @@ export default function HomePage() {
           <FeatureCard
             href="/saju"
             category="AI 자연어"
-            title="사주한입 · AI 운세 해석"
+            title="만수도령의 사주방 · AI 운세 해석"
             description="생년월일시를 바꿔 12궁 명반이 어떻게 달라지는지 살펴보고, AI가 각 궁의 의미를 풀이해 줘요."
             tags={["생년월일시", "12궁 명반", "AI 해석"]}
             media={
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-950 via-violet-900 to-rose-900">
-                <MoonStar className="size-16 text-amber-200" aria-hidden="true" />
+              <div className="h-full w-full bg-gradient-to-br from-[#120f22] via-[#2a2046] to-[#3a2a52] p-3">
+                {/* 원본 비율(1312×1199)을 유지하고 잘리지 않도록 object-contain 으로 배치합니다. */}
+                <Image
+                  src="/images/mansu-doryeong.webp"
+                  alt="갓을 쓰고 보라색 한복을 입은 하얀 강아지 만수도령"
+                  width={1312}
+                  height={1199}
+                  sizes={CARD_IMAGE_SIZES}
+                  className="h-full w-full object-contain"
+                />
               </div>
             }
           />
@@ -82,16 +90,19 @@ export default function HomePage() {
               <Image
                 src={seoulNight}
                 alt="남산타워와 한강이 보이는 서울 야경을 CCTV가 비추는 픽셀아트"
-                sizes="(max-width: 640px) 100vw, 384px"
+                sizes={CARD_IMAGE_SIZES}
                 className="h-full w-full object-cover object-left [image-rendering:pixelated]"
               />
             }
           />
-        </div>
+        </ul>
       </section>
     </main>
   );
 }
+
+// 카드 이미지 표시 폭: 모바일 1열, 태블릿 2열, PC 3열(최대 폭 72rem 기준)
+const CARD_IMAGE_SIZES = "(min-width: 1024px) 368px, (min-width: 768px) 50vw, 100vw";
 
 type FeatureCardProps = {
   href: string;
@@ -102,31 +113,32 @@ type FeatureCardProps = {
   media: ReactNode;
 };
 
+// 카드 전체가 서비스 페이지로 가는 링크입니다.
 function FeatureCard({ href, category, title, description, tags, media }: FeatureCardProps) {
   return (
-    <Card className="gap-0 py-0 transition-shadow hover:shadow-lg">
-      <div className="aspect-[16/9] overflow-hidden">{media}</div>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="mb-2 text-center text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">{category}</span> · 실습 프로젝트
-        </p>
-        <h3 className="mb-2 text-center text-lg font-bold">{title}</h3>
-        <p className="mb-4 text-sm text-muted-foreground">{description}</p>
-        <ul className="mb-8 flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
-            <li key={tag} className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">
-              {tag}
-            </li>
-          ))}
-        </ul>
-        <Link
-          href={href}
-          className="mt-auto inline-flex items-center gap-1 self-start text-sm font-semibold underline underline-offset-4"
-        >
-          프로젝트 상세보기
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-    </Card>
+    <li className="h-full">
+      <Link
+        href={href}
+        className="group block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-violet-400/50"
+      >
+        <Card className="h-full gap-0 py-0 transition duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-lg group-hover:ring-violet-400/50 group-focus-visible:ring-violet-400/50 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+          <div className="aspect-[16/9] shrink-0 overflow-hidden">{media}</div>
+          <div className="flex flex-1 flex-col p-5">
+            <p className="mb-2 text-center text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">{category}</span> · 실습 프로젝트
+            </p>
+            <h3 className="mb-2 text-center text-lg font-bold">{title}</h3>
+            <p className="mb-4 text-sm text-muted-foreground">{description}</p>
+            <ul className="mt-auto flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <li key={tag} className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      </Link>
+    </li>
   );
 }

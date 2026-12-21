@@ -9,6 +9,7 @@ export type AgentId =
   | "data_analyst"
   | "designer"
   | "qa"
+  | "saju"
   | "ceo_mansu";
 
 export type OfficeAgent = {

@@ -1,7 +1,7 @@
 import type { AgentStatus, OfficeAgent } from "@/lib/office-types";
 
 // 실제 멀티 에이전트 엔진이 연동되기 전까지 쓰는 임시(Mock) 데이터입니다.
-// is_mock 이 true 인 에이전트는 화면에 "임시 데이터"로 표시됩니다. CEO 만수의 우편함만 실제 API 와 연동됩니다.
+// is_mock 이 true 인 에이전트는 화면에 "임시 데이터"로 표시됩니다. CEO 만수의 우편함과 만수도령의 사주 요청 관리 페이지만 실제 API 와 연동됩니다.
 export const OFFICE_AGENTS: OfficeAgent[] = [
   {
     id: "manager",
@@ -67,6 +67,17 @@ export const OFFICE_AGENTS: OfficeAgent[] = [
     current_task: "회귀 테스트 중 실패 1건 확인 필요",
     responsibilities: ["기능·회귀 테스트", "버그 리포트 작성", "코드 품질 검증"],
     skills: ["pytest", "ESLint", "테스트 설계"],
+    is_mock: true,
+  },
+  {
+    id: "saju",
+    name: "만수도령",
+    role: "사주풀이 전문가",
+    summary: "사주팔자 해석 및 운세 풀이",
+    status: "idle",
+    current_task: "만수도령의 사주방 새 요청 대기 중",
+    responsibilities: ["만수도령의 사주방 요청 현황 확인", "요청별 처리 상태 관리", "생년월일시 기반 사주팔자 풀이"],
+    skills: ["사주명리", "오행 분석", "운세 해설"],
     is_mock: true,
   },
 ];

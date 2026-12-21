@@ -183,7 +183,12 @@ function Desk({ x, agent, screen }: { x: number; agent: AgentId; screen: string 
   );
 }
 
-export function OfficeScene() {
+type OfficeSceneProps = {
+  /** 만수도령 캐릭터 클릭 시(사주 요청 관리 페이지 이동) */
+  onSajuClick?: () => void;
+};
+
+export function OfficeScene({ onSajuClick }: OfficeSceneProps) {
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -339,6 +344,28 @@ export function OfficeScene() {
       </g>
       <Rect x={113} y={106} w={7} h={6} fill="#c08a3e" />
       <Rect x={114} y={104} w={5} h={2} fill="#f1ece0" />
+
+      {/* 만수도령: 러그 위 방석에 앉아 소반 위 사주 두루마리를 펼친 모습. 클릭하면 사주 요청 관리로 이동합니다. */}
+      {/* 키보드·스크린리더 사용자는 아래 만수도령 카드로 같은 페이지에 이동합니다. */}
+      <g onClick={onSajuClick} className={onSajuClick ? "cursor-pointer hover:brightness-125" : undefined}>
+        {onSajuClick && <title>만수도령 · 사주 요청 관리</title>}
+        <Rect x={196} y={102} w={40} h={20} fill="transparent" />
+        <Rect x={198} y={116} w={20} h={4} fill={C.rugBorder} />
+        <Rect x={199} y={117} w={18} h={2} fill="#9a6be0" />
+        <g transform="translate(200 103)">
+          <SpritePixels agent="saju" />
+        </g>
+        <Rect x={219} y={112} w={16} h={2} fill={C.woodLight} />
+        <Rect x={219} y={114} w={16} h={1} fill={C.woodDark} />
+        <Rect x={220} y={115} w={2} h={5} fill={C.woodDark} />
+        <Rect x={232} y={115} w={2} h={5} fill={C.woodDark} />
+        <Rect x={222} y={109} w={10} h={3} fill="#f1ece0" />
+        <Rect x={221} y={109} w={1} h={3} fill="#c08a3e" />
+        <Rect x={232} y={109} w={1} h={3} fill="#c08a3e" />
+        <Rect x={224} y={110} w={1} h={1} fill="#c25b5b" />
+        <Rect x={227} y={110} w={1} h={1} fill={C.outline} />
+        <Rect x={229} y={110} w={1} h={1} fill="#c25b5b" />
+      </g>
 
       {/* 화분 */}
       <Plant x={34} y={100} />
