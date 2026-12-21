@@ -21,7 +21,7 @@ const CONTENTS = [
   { title: "모델 학습과 예측", steps: PROJECT_STEPS.slice(3) },
 ];
 
-// GET /titanic/learning 응답 타입: backend/titanic/model/titanic_model.py 의 TitanicLearning 과 키가 같아야 합니다.
+// GET /titanic/learning 응답 타입: backend/spokes/titanic/model/titanic_model.py 의 TitanicLearning 과 키가 같아야 합니다.
 type StrategyAccuracy = {
   name: string;
   accuracy: number;
@@ -32,7 +32,7 @@ type TitanicLearning = {
   scores: StrategyAccuracy[];
 };
 
-// POST /titanic/predict 요청·응답 타입: backend/titanic/model/titanic_model.py 의 같은 이름 모델과 키가 같아야 합니다.
+// POST /titanic/predict 요청·응답 타입: backend/spokes/titanic/model/titanic_model.py 의 같은 이름 모델과 키가 같아야 합니다.
 type Gender = "male" | "female";
 type Pclass = 1 | 2 | 3;
 
@@ -49,7 +49,7 @@ type TitanicPrediction = {
 
 const formatPercent = (ratio: number) => `${(ratio * 100).toFixed(1)}%`;
 
-// GET /titanic 응답 타입: backend/titanic/model/titanic_model.py 의 TitanicStats 와 키가 같아야 합니다.
+// GET /titanic 응답 타입: backend/spokes/titanic/model/titanic_model.py 의 TitanicStats 와 키가 같아야 합니다.
 type TitanicStats = {
   train_count: number;
   test_count: number;
@@ -57,7 +57,7 @@ type TitanicStats = {
   survival_rate: number;
 };
 
-// 화면 라벨 ↔ 백엔드 키 매핑 (backend/titanic/service/titanic_service.py 의 summary 딕셔너리 키와 1:1)
+// 화면 라벨 ↔ 백엔드 키 매핑 (backend/spokes/titanic/service/titanic_service.py 의 summary 딕셔너리 키와 1:1)
 const DATA_SUMMARY: { label: string; key: keyof TitanicStats; unit: string; digits?: number }[] = [
   { label: "학습 데이터", key: "train_count", unit: "명" },
   { label: "테스트 데이터", key: "test_count", unit: "명" },
@@ -67,7 +67,7 @@ const DATA_SUMMARY: { label: string; key: keyof TitanicStats; unit: string; digi
 
 type UsageFilter = "all" | "used" | "unused";
 
-// 피처 엔지니어링 표 (backend/titanic/data/train.csv 891행 기준 요약)
+// 피처 엔지니어링 표 (backend/spokes/titanic/data/train.csv 891행 기준 요약)
 const FEATURES: {
   key: string;
   label: string;

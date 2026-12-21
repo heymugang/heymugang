@@ -1,6 +1,6 @@
 ---
 paths:
-  - "backend/titanic/**"
+  - "backend/spokes/titanic/**"
 ---
 
 # 공통 머신러닝 규칙 (ml-common)

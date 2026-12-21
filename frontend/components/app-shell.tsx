@@ -13,8 +13,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadSession();
-    api("/visit", {}).catch(() => {});
   }, [loadSession]);
+
+  // 화면 접속 기록: 오늘 방문자 집계(기존) + 접속 및 활동 이력의 화면 조회. 새로고침 중복은 백엔드가 막습니다.
+  useEffect(() => {
+    api("/visit", { path: pathname }).catch(() => {});
+  }, [pathname]);
 
   const checkingSession = user === undefined && pathname !== "/saju";
 

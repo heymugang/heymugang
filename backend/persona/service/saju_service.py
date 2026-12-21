@@ -6,6 +6,7 @@ import httpx
 from fastapi import HTTPException
 
 from ..model.saju_model import LunarCalendarInfo
+from .saju_request_service import SajuRequestService
 
 KASI_LUNAR_URL = (
     "https://apis.data.go.kr/B090041/openapi/service/"
@@ -16,6 +17,18 @@ logger = logging.getLogger("uvicorn.error")
 
 class SajuService:
     async def read_lunar_calendar(self, birth_date: date) -> LunarCalendarInfo:
+        # 사주한입 요청 현황 기록: 요청 ID·요청 시간·처리 상태·완료 시간만 저장하고 생년월일·결과는 저장하지 않습니다.
+        requests = SajuRequestService()
+        request_id = await requests.start_request()
+        try:
+            info = await self._fetch_lunar_calendar(birth_date)
+        except Exception:
+            await requests.finish_request(request_id, succeeded=False)
+            raise
+        await requests.finish_request(request_id, succeeded=True)
+        return info
+
+    async def _fetch_lunar_calendar(self, birth_date: date) -> LunarCalendarInfo:
         api_key = os.getenv("KASI_API_KEY")
         if not api_key:
             raise HTTPException(503, "백엔드의 KASI_API_KEY 환경 변수를 확인하세요.")

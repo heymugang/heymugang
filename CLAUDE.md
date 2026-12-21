@@ -13,10 +13,27 @@
 [Frontend (Next.js/React)] ◀──(가공된 JSON 응답)───────── [Backend (FastAPI)] ◀──(원시 응답/세션)───── [Supabase]
 ```
 
+### 1.1 백엔드 계층 구조 (Main → Facade → Hub → Spoke)
+백엔드 내부는 아래 한 방향으로만 연결합니다. 아래 계층이 위 계층을 import 하지 않습니다.
+
+```text
+[main.py] ──▶ [Facade: backend/facade] ──▶ [Hub: backend/hub] ──▶ [Spoke: backend/spokes/*, contact, persona]
+```
+
+| 계층 | 위치 | 역할 |
+| --- | --- | --- |
+| Main | [backend/main.py](backend/main.py) | 앱 생성, CORS, `FacadeGateway().mount(app)` 호출만. API·인증·업무 로직을 두지 않습니다. |
+| Facade | `backend/facade/` | 모든 요청의 입구. `config`(환경 변수·허용 Origin·쿠키 이름), `security`(`require_frontend`·`current_user`·`require_admin`·`current_member_or_guest`), `auth`(로그인·회원가입·로그아웃·`/me`·게스트, Supabase Auth 호출), `activity`(`/visit`, 접속·활동 기록 미들웨어), `gateway`(전체 연결) |
+| Hub | `backend/hub/` | `spoke_registry.py`에 Spoke 목록과 접근 등급(`public`·`member`·`member_or_guest`·`admin`)을 등록하고, `hub_router.py`가 Facade 에게 받은 보안 의존성을 붙여 하나의 라우터로 묶습니다. 업무 로직·DB 접근 없음. |
+| Spoke | `backend/spokes/*`(titanic, seoul, launcher/feature, admin, chat), `backend/contact`, `backend/persona` | 기능별 Controller → Service → Repository. Facade·Hub·다른 Spoke 를 import 하지 않습니다. |
+
+- 새 기능(Spoke)은 `hub/spoke_registry.py`에만 등록합니다(mugang-mvc 스킬). `main.py`와 Facade 는 수정하지 않습니다.
+- 서버는 `backend/` 안에서 `uvicorn main:app`으로 실행하고 Vercel 도 `backend/`를 루트로 배포하므로, 운영 코드의 import 는 `facade.`·`hub.`·`spokes.`처럼 시작하고 `backend.` 접두어를 쓰지 않습니다(저장소 루트에서 실행하는 pytest 테스트 파일만 예외).
+
 ### 필수 준수 사항
 1. **입력 경로 (`Frontend → Backend → Supabase`)**
    - 프론트엔드(`frontend/`)에서 입력된 모든 데이터(이메일/비밀번호, 질문, 향후 추가되는 사용자 데이터)는 [frontend/lib/api.ts](frontend/lib/api.ts)의 `api()`를 통해 `backend/` 엔드포인트(`/login`, `/signup`, `/logout`, `/chat` 등)로만 전송합니다.
-   - 백엔드([backend/main.py](backend/main.py))는 Pydantic 모델로 입력을 검증하고 `require_frontend` / `current_user` 의존성을 통과한 요청만 `auth_request()` 등 서버 측 `httpx` 호출로 Supabase에 전달합니다.
+   - 백엔드는 Pydantic 모델로 입력을 검증하고 Facade 의 `require_frontend` / `current_user` 등 의존성([backend/facade/security/security_guard.py](backend/facade/security/security_guard.py))을 통과한 요청만 Repository 의 서버 측 `httpx` 호출(예: Facade `AuthRepository.auth_api()`)로 Supabase에 전달합니다.
 2. **출력 경로 (`Supabase → Backend → Frontend`)**
    - Supabase의 응답(세션 토큰, 사용자 정보, DB 조회 결과 등)은 반드시 백엔드에서 수신·검증·가공한 뒤 프론트엔드에 필요한 최소 필드(예: `{"email": ...}`)만 JSON으로 반환합니다.
    - 액세스 토큰 등 인증 상태는 백엔드가 발급하는 `HttpOnly`, `SameSite=Lax` 쿠키(`naebiseo_access`)로만 관리하며, 프론트엔드 요청은 `credentials: "include"`를 사용합니다.
@@ -104,7 +121,7 @@ API 계약 명시: API의 요청 및 응답 구조는 Pydantic 모델과 TypeScr
 
 ### 3.1 코딩 전 사고하기 (Think Before Coding)
 - 가정을 몰래 깔지 않습니다. 백엔드 스키마, Supabase 설정(예: 이메일 인증 여부), UI 동작이 모호하면 구현 전에 질문하거나 해석 후보를 먼저 제시합니다.
-- 요청된 기능에 대해 더 단순한 구조(예: 기존 `auth_request` / `api()` 재사용)가 있으면 먼저 제안하고, 불일치나 모순을 발견하면 멈춰서 확인합니다.
+- 요청된 기능에 대해 더 단순한 구조(예: 기존 `AuthRepository.auth_api()` / `api()` 재사용)가 있으면 먼저 제안하고, 불일치나 모순을 발견하면 멈춰서 확인합니다.
 
 ### 3.2 단순성 우선 (Simplicity First)
 - 문제를 해결하는 최소한의 코드만 작성합니다. 요청하지 않은 추상화, 범용 래퍼, 불필요한 상태 관리/라우터/디자인 패턴을 미리 도입하지 않습니다.
@@ -115,7 +132,8 @@ API 계약 명시: API의 요청 및 응답 구조는 Pydantic 모델과 TypeScr
 - 기존 프로젝트 패턴을 따릅니다:
   - 프론트엔드 API 호출은 [frontend/lib/api.ts](frontend/lib/api.ts)의 `api()` / `ApiError` 사용
   - UI 컴포넌트는 `frontend/components/ui/`의 shadcn/ui 컴포넌트 활용
-  - 백엔드 환경 변수는 [backend/.env](backend/.env)에서 `load_dotenv`로 로드
+  - 백엔드 환경 변수는 [backend/.env](backend/.env)에서 `load_dotenv`로 로드([backend/facade/config/facade_config.py](backend/facade/config/facade_config.py)의 `refresh_env`)
+  - 새 백엔드 기능은 Spoke 로 만들고 Hub 에 등록(1.1, mugang-mvc 스킬)
 - 내 변경으로 인해 직접 사용되지 않게 된 import/파일/변수만 정리합니다. 기존에 있던 미사용 코드는 요청받지 않는 한 건드리지 않습니다.
 
 ### 3.4 목표 주도 실행 (Goal-Driven Execution)
@@ -150,6 +168,7 @@ npm run build
 ### Step 3. 백엔드 구문 및 기동 검증
 ```powershell
 C:\Users\hi\anaconda3\envs\venv\python.exe -m py_compile C:\Users\hi\Documents\heymugang\backend\main.py
+C:\Users\hi\anaconda3\envs\venv\python.exe -m compileall -q C:\Users\hi\Documents\heymugang\backend\facade C:\Users\hi\Documents\heymugang\backend\hub C:\Users\hi\Documents\heymugang\backend\spokes
 ```
 - 새 엔드포인트나 입력 스키마를 수정한 경우 `uvicorn main:app --host 127.0.0.1 --port 8080` 기동 후 요청/응답(Origin 검사, 쿠키 설정, Supabase 전달 여부)까지 확인합니다.
 
@@ -173,7 +192,7 @@ npx eslint . --max-warnings 0
 ---
 
 ## 5. 완료 조건 (Definition of Done)
-- [ ] 프론트엔드의 모든 입력/조회가 [frontend/lib/api.ts](frontend/lib/api.ts) → [backend/main.py](backend/main.py) 경유로만 처리됨
+- [ ] 프론트엔드의 모든 입력/조회가 [frontend/lib/api.ts](frontend/lib/api.ts) → 백엔드(Main → Facade → Hub → Spoke) 경유로만 처리됨
 - [ ] Supabase 응답의 토큰·비밀 정보가 프론트엔드로 노출되지 않고 백엔드 가공 결과 및 `HttpOnly` 쿠키만 전달됨
 - [ ] 요청 범위를 벗어난 불필요한 리팩터링/추상화가 없음
 - [ ] 2장 표준 기술 스택·의존성 통제·코드 품질 통제·Next.js 개발 규칙을 준수함

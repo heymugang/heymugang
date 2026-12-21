@@ -30,5 +30,5 @@ export default function AdminPage() {
     );
   }
 
-  return <AdminDashboard email={user.email} />;
+  return <AdminDashboard email={user.email ?? ""} />;
 }

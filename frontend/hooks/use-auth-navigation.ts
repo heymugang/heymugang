@@ -10,11 +10,16 @@ export function useAuthNavigation() {
 
   const loginSuccess = useCallback(
     (email: string, isAdmin = false) => {
-      setUser({ email, isAdmin });
+      setUser({ email, isAdmin, role: isAdmin ? "admin" : "member" });
       router.replace(isAdmin ? "/admin" : "/chat");
     },
     [router, setUser]
   );
+
+  const guestStart = useCallback(() => {
+    setUser({ email: null, isAdmin: false, role: "guest" });
+    router.replace("/");
+  }, [router, setUser]);
 
   const unauthorized = useCallback(() => {
     setUser(null);
@@ -26,5 +31,5 @@ export function useAuthNavigation() {
     router.replace("/");
   }, [router, setUser]);
 
-  return { loginSuccess, unauthorized, logoutToHome };
+  return { loginSuccess, guestStart, unauthorized, logoutToHome };
 }

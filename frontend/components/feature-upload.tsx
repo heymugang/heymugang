@@ -9,10 +9,10 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
 const ACCEPTED_EXTENSIONS = [".csv", ".xlsx"];
-// backend/launcher/feature/model/feature_model.py 의 MAX_UPLOAD_BYTES 와 같아야 합니다(Vercel 요청 본문 4.5MB 제한).
+// backend/spokes/launcher/feature/model/feature_model.py 의 MAX_UPLOAD_BYTES 와 같아야 합니다(Vercel 요청 본문 4.5MB 제한).
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
-// POST /feature/upload 요청·응답 타입: backend/launcher/feature/model/feature_model.py 와 키가 같아야 합니다.
+// POST /feature/upload 요청·응답 타입: backend/spokes/launcher/feature/model/feature_model.py 와 키가 같아야 합니다.
 type FeatureUploadRequest = {
   file_name: string;
   content_base64: string;
@@ -127,13 +127,13 @@ export function FeatureUpload() {
     addFiles(event.dataTransfer.files);
   }
 
-  if (!user) {
+  if (!user || user.role === "guest") {
     return (
       <main className="mx-auto mt-6 w-full max-w-2xl">
         <Card className="items-center p-5 text-center sm:p-6">
           <h1 className="text-xl font-semibold">피처작업</h1>
           <p className="text-sm text-muted-foreground">
-            파일 업로드는 로그인한 사용자만 이용할 수 있어요.
+            {user ? "게스트는 파일 업로드를 이용할 수 없어요. 회원으로 로그인해 주세요." : "파일 업로드는 로그인한 사용자만 이용할 수 있어요."}
           </p>
           <Button asChild>
             <Link href="/login">로그인하기</Link>

@@ -1,6 +1,6 @@
-// CCTV API 계약: backend/cctv/model 의 Pydantic 모델과 키·타입이 1:1 로 같아야 합니다.
+// CCTV API 계약: backend/spokes/seoul/model 의 Pydantic 모델과 키·타입이 1:1 로 같아야 합니다.
 
-// GET /cctv → backend/cctv/model/cctv_model.py
+// GET /cctv → backend/spokes/seoul/model/cctv_model.py
 export type SourceName = "cctv" | "crime" | "population";
 
 export type SourceDiagnosis = {
@@ -37,7 +37,7 @@ export type CctvSummary = {
   districts: DistrictData[];
 };
 
-// GET /cctv/metrics → backend/cctv/model/metric_model.py
+// GET /cctv/metrics → backend/spokes/seoul/model/metric_model.py
 export type DemandWeights = {
   crime_rate: number;
   cctv_shortage: number;
@@ -85,7 +85,7 @@ export type CctvMetrics = {
   limitations: string[];
 };
 
-// POST /cctv → backend/cctv/model/allocation_request.py, allocation_result.py
+// POST /cctv → backend/spokes/seoul/model/allocation_request.py, allocation_result.py
 export type StrategyName = "equal" | "proportional" | "weighted" | "greedy" | "integer_programming" | "genetic";
 
 export type AllocationRequest = {
@@ -124,7 +124,7 @@ export type StrategyResult = {
   allocations: DistrictAllocation[];
 };
 
-// POST /cctv/map → backend/cctv/model/allocation_result.py 의 AllocationMap
+// POST /cctv/map → backend/spokes/seoul/model/allocation_result.py 의 AllocationMap
 export type AllocationMap = {
   plan_year: number;
   strategy: StrategyName;
@@ -159,7 +159,7 @@ export type AllocationResult = {
   limitations: string[];
 };
 
-// POST /cctv/simulation → backend/cctv/model/allocation_result.py 의 AllocationSimulation
+// POST /cctv/simulation → backend/spokes/seoul/model/allocation_result.py 의 AllocationSimulation
 export type AllocationSimulation = {
   allocation: AllocationResult;
   map: AllocationMap;

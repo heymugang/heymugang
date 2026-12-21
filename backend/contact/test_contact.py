@@ -101,7 +101,7 @@ def client(monkeypatch: pytest.MonkeyPatch):
     SENT.clear()
     monkeypatch.setattr(resend.Emails, "send", lambda params: SENT.append(params) or {"id": "email-1"})
 
-    # 관리자 인증(require_admin)은 main.py 에서 거는 의존성이라 여기서는 라우터만 붙여 Service 동작을 확인합니다.
+    # 관리자 인증(require_admin)은 Hub 등록 시 Facade 가 거는 의존성이라 여기서는 라우터만 붙여 Service 동작을 확인합니다.
     app = FastAPI()
     app.include_router(contact_router)
     app.include_router(mailbox_router)

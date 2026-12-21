@@ -7,7 +7,7 @@ const FLOW = [
   { title: "Next.js", body: "app/cctv · lib/api.ts" },
   { title: "FastAPI", body: "cctv_controller.py" },
   { title: "Facade", body: "CctvService" },
-  { title: "원본 데이터", body: "backend/cctv/data" },
+  { title: "원본 데이터", body: "backend/spokes/seoul/data" },
 ];
 
 const FOLDERS = [
@@ -54,7 +54,7 @@ export function CctvArchitecture() {
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className={`overflow-x-auto ${PIXEL_PANEL}`}>
           <table className="w-full min-w-[560px] text-left text-sm">
-            <caption className="px-3 pt-3 text-left text-sm font-semibold">backend/cctv 폴더 구조</caption>
+            <caption className="px-3 pt-3 text-left text-sm font-semibold">backend/spokes/seoul 폴더 구조</caption>
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b border-border">
                 <th scope="col" className="px-3 py-2 font-medium">폴더</th>

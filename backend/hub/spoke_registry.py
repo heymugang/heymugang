@@ -1,0 +1,65 @@
+from dataclasses import dataclass, field
+from typing import Literal
+
+from fastapi import APIRouter
+
+from contact.controller.contact_controller import router as contact_router
+from contact.controller.mailbox_controller import router as mailbox_router
+from persona.controller.saju_admin_controller import router as saju_admin_router
+from persona.controller.saju_controller import router as saju_router
+from spokes.admin.controller.admin_controller import router as admin_router
+from spokes.chat.controller.chat_controller import router as chat_router
+from spokes.launcher.feature.controller.feature_controller import router as feature_router
+from spokes.seoul.controller.cctv_controller import router as cctv_router
+from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+
+# 접근 등급: Facade 가 등급마다 보안 의존성을 정해 Hub 에 넘깁니다(facade/gateway/facade_gateway.py).
+# - public: 허용된 프론트엔드 Origin 이면 누구나 / member: 로그인 회원
+# - member_or_guest: 로그인 회원 또는 게스트 / admin: 관리자
+AccessLevel = Literal["public", "member", "member_or_guest", "admin"]
+
+# 활동 이력의 '서비스 이용'으로 기록할 서비스 이름. DB 컬럼 activity_logs.service 의 check 제약 값 중 하나여야 합니다.
+UsageService = Literal["titanic", "saju", "cctv", "chat", "feature"]
+
+
+@dataclass(frozen=True)
+class SpokeEntry:
+    name: str
+    router: APIRouter
+    access: AccessLevel
+    # 성공 응답을 '서비스 이용'으로 기록할 API: (메서드, 경로) → 서비스 이름
+    activities: dict[tuple[str, str], UsageService] = field(default_factory=dict)
+
+
+class SpokeRegistry:
+    """Hub 의 기능 목록: 어떤 Spoke 가 있고, 각 Spoke 를 어떤 접근 등급으로 열지 한곳에서 정합니다.
+
+    새 Spoke 는 여기에만 등록합니다(main.py·Facade 수정 불필요). contact·persona 는 현재 위치 그대로 Spoke 로 등록합니다.
+    """
+
+    def __init__(self):
+        pass
+
+    def entries(self) -> tuple[SpokeEntry, ...]:
+        return (
+            SpokeEntry("titanic", titanic_router, "public", {("POST", "/titanic/predict"): "titanic"}),
+            SpokeEntry("saju", saju_router, "public", {("GET", "/saju/lunar-calendar"): "saju"}),
+            SpokeEntry("cctv", cctv_router, "public", {("POST", "/cctv"): "cctv", ("POST", "/cctv/simulation"): "cctv"}),
+            # 이메일 문의는 비로그인 방문자도 쓰므로 Origin 검사만 하고, 반복 발송은 Service 에서 막습니다.
+            SpokeEntry("contact", contact_router, "public"),
+            # 피처작업(파일 업로드)은 로그인한 회원만 사용할 수 있습니다.
+            SpokeEntry("feature", feature_router, "member", {("POST", "/feature/upload"): "feature"}),
+            SpokeEntry("chat", chat_router, "member_or_guest", {("POST", "/chat"): "chat"}),
+            # 관리자 대시보드 통계·접속 및 활동 이력
+            SpokeEntry("admin", admin_router, "admin"),
+            # CEO 만수 우편함
+            SpokeEntry("mailbox", mailbox_router, "admin"),
+            # 만수도령 사주 요청 관리
+            SpokeEntry("saju_admin", saju_admin_router, "admin"),
+        )
+
+    def activities(self) -> dict[tuple[str, str], UsageService]:
+        merged: dict[tuple[str, str], UsageService] = {}
+        for entry in self.entries():
+            merged.update(entry.activities)
+        return merged

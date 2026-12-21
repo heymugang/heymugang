@@ -290,7 +290,7 @@ export function Navbar() {
     row: "w-full flex-row items-center gap-3 px-3 py-2.5 text-sm",
   } as const;
   const tileLabelClass = {
-    tile: "w-full truncate text-center",
+    tile: "line-clamp-2 w-full text-center break-keep",
     row: "truncate text-left",
   } as const;
   const emojiClass = "text-xl leading-none";
@@ -480,7 +480,7 @@ export function Navbar() {
                     {user
                       ? launcherButton(
                           "logout",
-                          loggingOut ? "로그아웃 중…" : "로그아웃",
+                          loggingOut ? "로그아웃 중…" : user.role === "guest" ? "게스트 종료" : "로그아웃",
                           <span className={emojiClass}>🔓</span>,
                           () => void handleLogout(),
                           { disabled: loggingOut, layout: "row" },
@@ -496,7 +496,7 @@ export function Navbar() {
                 )}
                 <div className="grid grid-cols-3 gap-1">
                   {launcherLink("/feature", "피처작업", <span className={emojiClass}>🧩</span>)}
-                  {launcherLink("/saju", "재미사주", <span className={emojiClass}>☯︎</span>)}
+                  {launcherLink("/saju", "만수도령의 사주방", <span className={emojiClass}>☯︎</span>)}
                   {launcherButton(
                     "intro",
                     "서비스 소개",
