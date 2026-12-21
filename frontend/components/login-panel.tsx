@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
 
 export function LoginPanel() {
-  const { loginSuccess } = useAuthNavigation();
+  const { loginSuccess, guestStart } = useAuthNavigation();
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-muted p-6 md:p-10">
@@ -20,7 +20,7 @@ export function LoginPanel() {
             </Link>
           </Button>
         </div>
-        <LoginForm onLogin={loginSuccess} />
+        <LoginForm onLogin={loginSuccess} onGuest={guestStart} />
       </div>
     </div>
   );

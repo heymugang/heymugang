@@ -480,7 +480,7 @@ export function Navbar() {
                     {user
                       ? launcherButton(
                           "logout",
-                          loggingOut ? "로그아웃 중…" : "로그아웃",
+                          loggingOut ? "로그아웃 중…" : user.role === "guest" ? "게스트 종료" : "로그아웃",
                           <span className={emojiClass}>🔓</span>,
                           () => void handleLogout(),
                           { disabled: loggingOut, layout: "row" },

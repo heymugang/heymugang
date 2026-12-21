@@ -8,5 +8,5 @@ export default function ChatPage() {
   const user = useAuthStore((state) => state.user);
 
   if (!user) return <LoginPanel />;
-  return <Chat email={user.email} />;
+  return <Chat email={user.email ?? "게스트"} />;
 }

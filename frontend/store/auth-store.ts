@@ -1,8 +1,19 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
 
+// GET /me 응답 계약: backend/main.py 의 /me 응답과 키가 같아야 합니다.
+export type UserRole = "admin" | "member" | "guest";
+
+export type MeResponse = {
+  email: string | null;
+  is_admin: boolean;
+  role: UserRole;
+};
+
 export type AuthUser = {
-  email: string;
+  /** 게스트는 이메일이 없습니다(null). */
+  email: string | null;
+  role: UserRole;
   isAdmin: boolean;
 };
 
@@ -18,8 +29,8 @@ export const useAuthStore = create<AuthState>()((set) => ({
   setUser: (user) => set({ user }),
   loadSession: async () => {
     try {
-      const me = await api<{ email: string; is_admin?: boolean }>("/me");
-      set({ user: { email: me.email, isAdmin: Boolean(me.is_admin) } });
+      const me = await api<MeResponse>("/me");
+      set({ user: { email: me.email, role: me.role, isAdmin: Boolean(me.is_admin) } });
     } catch {
       set({ user: null });
     }

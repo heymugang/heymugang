@@ -127,13 +127,13 @@ export function FeatureUpload() {
     addFiles(event.dataTransfer.files);
   }
 
-  if (!user) {
+  if (!user || user.role === "guest") {
     return (
       <main className="mx-auto mt-6 w-full max-w-2xl">
         <Card className="items-center p-5 text-center sm:p-6">
           <h1 className="text-xl font-semibold">피처작업</h1>
           <p className="text-sm text-muted-foreground">
-            파일 업로드는 로그인한 사용자만 이용할 수 있어요.
+            {user ? "게스트는 파일 업로드를 이용할 수 없어요. 회원으로 로그인해 주세요." : "파일 업로드는 로그인한 사용자만 이용할 수 있어요."}
           </p>
           <Button asChild>
             <Link href="/login">로그인하기</Link>

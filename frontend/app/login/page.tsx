@@ -10,7 +10,7 @@ export default function LoginPage() {
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
-    if (user) router.replace(user.isAdmin ? "/admin" : "/chat");
+    if (user) router.replace(user.isAdmin ? "/admin" : user.role === "guest" ? "/" : "/chat");
   }, [user, router]);
 
   if (user) return null;
