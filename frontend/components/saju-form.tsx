@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 
-// GET /saju/lunar-calendar 응답 타입: backend/launcher/saju/model/saju_model.py 의 LunarCalendarInfo 와 키가 같아야 합니다.
+// GET /saju/lunar-calendar 응답 타입: backend/persona/model/saju_model.py 의 LunarCalendarInfo 와 키가 같아야 합니다.
 type LunarCalendarInfo = {
   solar_date: string;
   lunar_year: number;

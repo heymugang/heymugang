@@ -9,10 +9,10 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
 const ACCEPTED_EXTENSIONS = [".csv", ".xlsx"];
-// backend/launcher/feature/model/feature_model.py 의 MAX_UPLOAD_BYTES 와 같아야 합니다(Vercel 요청 본문 4.5MB 제한).
+// backend/spokes/launcher/feature/model/feature_model.py 의 MAX_UPLOAD_BYTES 와 같아야 합니다(Vercel 요청 본문 4.5MB 제한).
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
 
-// POST /feature/upload 요청·응답 타입: backend/launcher/feature/model/feature_model.py 와 키가 같아야 합니다.
+// POST /feature/upload 요청·응답 타입: backend/spokes/launcher/feature/model/feature_model.py 와 키가 같아야 합니다.
 type FeatureUploadRequest = {
   file_name: string;
   content_base64: string;

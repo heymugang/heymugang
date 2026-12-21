@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
 
-// GET /me 응답 계약: backend/main.py 의 /me 응답과 키가 같아야 합니다.
+// GET /me 응답 계약: backend/facade/auth/service/auth_service.py 의 read_me 응답과 키가 같아야 합니다.
 export type UserRole = "admin" | "member" | "guest";
 
 export type MeResponse = {

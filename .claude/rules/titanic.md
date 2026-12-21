@@ -1,6 +1,6 @@
 ---
 paths:
-  - "backend/titanic/**"
+  - "backend/spokes/titanic/**"
 ---
 
 # Titanic 도메인 규칙
@@ -77,7 +77,7 @@ paths:
   - 정확도 하한: 0.7
   - 후처리 검증: train 정확도가 교차검증 점수 −0.05 이상
 - 전략을 추가하거나 빼면 `TitanicService.strategies`와 `STRATEGY_NAMES`를 함께 고칩니다(MUST).
-- 실행: 저장소 루트에서 `C:\Users\hi\anaconda3\envs\venv\python.exe -m pytest backend/titanic/test_titanic.py -v`. 테스트가 `backend.titanic...` 절대 경로로 import하기 때문입니다.
+- 실행: 저장소 루트에서 `C:\Users\hi\anaconda3\envs\venv\python.exe -m pytest backend/spokes/titanic/test_titanic.py -v`. 테스트가 `backend.spokes.titanic...` 절대 경로로 import하기 때문입니다.
 - `titanic/` 패키지 내부 import는 상대 경로(`from ..model...`)만 씁니다(MUST). Vercel 백엔드는 `backend/`를 루트로 배포하므로 `backend.` 접두어 절대 import는 운영에서 `ModuleNotFoundError`로 앱 전체를 멈춥니다.
 
 ## 6. 알려진 차이 (ml-common 대비)

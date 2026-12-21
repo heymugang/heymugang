@@ -10,7 +10,7 @@ from ..model.saju_model import (
 )
 from ..service.saju_request_service import SajuRequestService
 
-# 만수도령 사주 요청 관리(관리자 전용). 관리자 권한 검증은 main.py 에서 라우터 등록 시 require_admin 의존성으로 겁니다.
+# 만수도령 사주 요청 관리(관리자 전용). 관리자 권한 검증은 Hub 등록 시(backend/hub/spoke_registry.py, 접근 등급 admin) Facade 의 require_admin 의존성으로 겁니다.
 # Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답 반환만 합니다.
 router = APIRouter(prefix="/admin/saju", tags=["saju-admin"], include_in_schema=False)
 
