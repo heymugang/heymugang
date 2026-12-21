@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
+import { BirthDateInput } from "@/components/birth-date-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,9 @@ const inputClass =
   "h-10 border-violet-300/70 bg-white/80 focus-visible:border-violet-400 focus-visible:ring-violet-400/30 dark:border-violet-300/25 dark:bg-[#151226]/70 dark:focus-visible:border-violet-300";
 const selectClass =
   "h-10 w-full rounded-md border border-violet-300/70 bg-white/80 px-2.5 text-sm text-foreground outline-none focus-visible:border-violet-400 focus-visible:ring-3 focus-visible:ring-violet-400/30 dark:border-violet-300/25 dark:bg-[#151226]/70 dark:focus-visible:border-violet-300";
+// 생년월일 분할 입력 묶음: 입력창(inputClass)과 같은 모양, 안쪽 칸에 포커스가 있으면 테두리 강조
+const birthDateGroupClass =
+  "h-10 rounded-lg border border-violet-300/70 bg-white/80 pr-1.5 pl-2.5 text-base transition-colors md:text-sm focus-within:border-violet-400 focus-within:ring-3 focus-within:ring-violet-400/30 has-[[aria-invalid=true]]:border-red-400 dark:border-violet-300/25 dark:bg-[#151226]/70 dark:focus-within:border-violet-300";
 const fieldClass = "grid min-w-0 gap-y-2";
 const labelClass = "text-[#4b3a6b] dark:text-[#e9dcff]";
 
@@ -105,8 +109,13 @@ export function SajuForm() {
             </div>
             <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 sm:grid-cols-2">
               <div className={fieldClass}>
-                <Label htmlFor="saju-birth-date" className={labelClass}>생년월일</Label>
-                <Input id="saju-birth-date" name="birthDate" type="date" className={inputClass} required />
+                <Label id="saju-birth-date-label" htmlFor="saju-birth-date" className={labelClass}>생년월일</Label>
+                <BirthDateInput
+                  id="saju-birth-date"
+                  name="birthDate"
+                  labelId="saju-birth-date-label"
+                  className={birthDateGroupClass}
+                />
               </div>
               <div className={fieldClass}>
                 <Label htmlFor="saju-birth-time" className={labelClass}>태어난 시간</Label>
