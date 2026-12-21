@@ -1,0 +1,22 @@
+import logging
+
+from fastapi import HTTPException
+
+logger = logging.getLogger("uvicorn.error")
+NOT_IMPLEMENTED_DETAIL = "아직 구현되지 않은 기능입니다."
+
+
+class {{Name}}Repository:
+    """Data access: 데이터 소스(Supabase, 파일, 외부 API 등)에서 원본 행을 읽고 씁니다.
+
+    - 원본 키 그대로 돌려주고, 응답 키 매핑·가공·비즈니스 판단은 Service 에서 합니다.
+    - Supabase 는 백엔드에서만 접근하며 키·토큰·원시 오류 응답을 반환값이나 로그에 남기지 않습니다.
+    - 구현 전에는 가짜 데이터를 돌려주지 않고 501 로 실패합니다.
+    """
+
+    def __init__(self):
+        pass
+
+    def find_all(self) -> list[dict[str, str]]:
+        """원본 행 목록을 읽습니다."""
+        raise HTTPException(501, NOT_IMPLEMENTED_DETAIL)
