@@ -1,4 +1,6 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from hub.hub_router import HubRouter
 
@@ -25,6 +27,12 @@ ACCESS_DEPENDENCIES = {
 }
 
 
+async def validation_error_response(request: Request, error: RequestValidationError) -> JSONResponse:
+    """입력 오류 응답(422)에서 사용자가 보낸 값(비밀번호 등)을 빼고 위치·종류·안내만 돌려줍니다."""
+    detail = [{"type": item["type"], "loc": item["loc"], "msg": item["msg"]} for item in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 class FacadeGateway:
     """Facade: 모든 요청의 단일 입구.
 
@@ -36,6 +44,7 @@ class FacadeGateway:
         self.hub = hub or HubRouter(ACCESS_DEPENDENCIES)
 
     def mount(self, app: FastAPI) -> None:
+        app.add_exception_handler(RequestValidationError, validation_error_response)
         # 1) 활동 기록 미들웨어: Hub 가 알려 준 Spoke 기능 API 를 '서비스 이용'으로 기록
         install_activity_middleware(app, spoke_activities=self.hub.activities())
         # 2) Facade 자체 API: 로그인·회원가입·로그아웃·현재 사용자, 게스트 시작, 접속 기록

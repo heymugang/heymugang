@@ -7,6 +7,7 @@ from contact.controller.contact_controller import router as contact_router
 from contact.controller.mailbox_controller import router as mailbox_router
 from persona.controller.saju_admin_controller import router as saju_admin_router
 from persona.controller.saju_controller import router as saju_router
+from spokes.admin.controller.admin_controller import owner_router as activity_log_router
 from spokes.admin.controller.admin_controller import router as admin_router
 from spokes.chat.controller.chat_controller import router as chat_router
 from spokes.launcher.feature.controller.feature_controller import router as feature_router
@@ -51,8 +52,10 @@ class SpokeRegistry:
             # 피처작업(파일 업로드)은 로그인한 회원만 사용할 수 있습니다.
             SpokeEntry("feature", feature_router, "member", {("POST", "/feature/upload"): "feature"}),
             SpokeEntry("chat", chat_router, "member_or_guest", {("POST", "/chat"): "chat"}),
-            # 관리자 대시보드 통계·접속 및 활동 이력(OWNER·ADMIN)
+            # 관리자 대시보드 통계: 집계 숫자만(OWNER·ADMIN)
             SpokeEntry("admin", admin_router, "admin"),
+            # 접속 및 활동 이력(OWNER 전용)
+            SpokeEntry("activity_logs", activity_log_router, "owner"),
             # CEO 만수 우편함(외부 방문자 이메일 포함, OWNER 전용)
             SpokeEntry("mailbox", mailbox_router, "owner"),
             # 만수도령 사주 요청 관리(OWNER 전용)

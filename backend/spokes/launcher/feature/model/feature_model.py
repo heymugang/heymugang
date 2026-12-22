@@ -5,6 +5,12 @@ from pydantic import BaseModel, Field
 MAX_UPLOAD_BYTES = 3 * 1024 * 1024
 # base64 는 원본 3바이트를 4글자로 늘리므로 원본 상한에 맞춰 길이를 제한합니다.
 MAX_BASE64_LENGTH = (MAX_UPLOAD_BYTES + 2) // 3 * 4
+# 압축을 풀거나 표로 펼쳤을 때 서버를 오래 붙잡는 파일을 막는 상한
+MAX_UNZIPPED_BYTES = 30 * 1024 * 1024
+MAX_TABLE_ROWS = 200_000
+MAX_TABLE_COLUMNS = 500
+# XLSX 는 칸마다 XML 을 풀어 CSV 보다 훨씬 느리므로 전체 칸 수도 제한합니다.
+MAX_XLSX_CELLS = 300_000
 # 업로드 결과 미리보기로 돌려줄 최대 행 수
 PREVIEW_ROW_LIMIT = 20
 

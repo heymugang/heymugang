@@ -28,9 +28,19 @@ def require_frontend(request: Request):
         raise HTTPException(403, "허용되지 않은 요청입니다.")
 
 
-async def current_user(request: Request, naebiseo_access: str | None = Cookie(default=None)) -> MemberIdentity:
+def require_changed_password(member: MemberIdentity) -> None:
+    if member.must_change_password:
+        raise HTTPException(403, "임시 비밀번호를 새 비밀번호로 바꾼 뒤 이용해 주세요.")
+
+
+async def authenticated_member(naebiseo_access: str | None = Cookie(default=None)) -> MemberIdentity:
+    """비밀번호 변경 API 전용: 임시 비밀번호 상태의 회원도 통과합니다. 그 밖의 회원 API 는 current_user 를 씁니다."""
+    return await AuthService().authenticate(naebiseo_access)
+
+
+async def current_user(request: Request, member: MemberIdentity = Depends(authenticated_member)) -> MemberIdentity:
     """지정 회원만 통과: 토큰 서명·만료 검증 + UUID 로 member_profiles 조회(허용 목록·역할). 게스트 쿠키로는 통과할 수 없습니다."""
-    member = await AuthService().authenticate(naebiseo_access)
+    require_changed_password(member)
     # Spoke 가 요청한 회원을 알 수 있게 넘깁니다(프론트엔드가 보낸 값이 아니라 서버가 확인한 값).
     request.state.member = member
     return member
@@ -46,7 +56,7 @@ async def require_admin(request: Request, member: MemberIdentity = Depends(curre
 
 
 async def require_owner(request: Request, member: MemberIdentity = Depends(current_user)) -> MemberIdentity:
-    """최고관리자 등급: 회원 관리, 우편함, 사주 요청 관리."""
+    """최고관리자 등급: 회원 관리, 접속 및 활동 이력, 우편함, 사주 요청 관리."""
     if member.role != ROLE_OWNER:
         raise HTTPException(403, "최고관리자 권한이 필요합니다.")
     request.state.admin_email = member.email
@@ -65,6 +75,7 @@ async def current_member_or_guest(
             if error.status_code != 401:
                 raise
         else:
+            require_changed_password(member)
             request.state.member = member
             return {"role": "member", "member": member}
     if AuthService().verify_guest_token(request.cookies.get(GUEST_COOKIE)):

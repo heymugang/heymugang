@@ -1,17 +1,21 @@
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
 import time
 from collections.abc import Mapping
+from typing import get_args
 
 from fastapi import HTTPException
 
 from ...config.facade_config import ACCESS_COOKIE, refresh_env
-from ..model.auth_model import ActorIdentity, Credentials, MemberIdentity
+from ..model.auth_model import ActorIdentity, CharacterKey, Credentials, MemberIdentity, PasswordChange
 from ..repository.access_repository import AccessRepository
 from ..repository.auth_repository import AuthRepository
+
+logger = logging.getLogger("uvicorn.error")
 
 GUEST_COOKIE = "naebiseo_guest"
 VISITOR_COOKIE = "naebiseo_vid"
@@ -19,6 +23,8 @@ GUEST_SESSION_SECONDS = 24 * 60 * 60
 VISITOR_COOKIE_SECONDS = 180 * 24 * 60 * 60
 HASH_SECRET_ENV = "ACTIVITY_HASH_SECRET"
 VISITOR_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{32}$")
+# Authorization 헤더에 넣을 수 있는 글자만 토큰으로 인정합니다(RFC 6750). 깨진 쿠키는 로그인하지 않은 것으로 봅니다.
+ACCESS_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9._~+/=-]{1,8192}")
 GUEST_TOKEN_PATTERN = re.compile(r"^([A-Za-z0-9_-]{32})\.(\d{10})\.([0-9a-f]{32})$")
 
 # 역할(RBAC): 사용자 UUID 기준으로 member_profiles.role 에 저장합니다. 게스트는 DB 에 없습니다.
@@ -38,6 +44,8 @@ LOGIN_IP_LIMIT = 20
 LOGIN_FAILED_MESSAGE = "이메일 또는 비밀번호를 확인하세요."
 # 공개 회원가입: 기본값은 중단. 다시 열 때는 백엔드 환경 변수 PUBLIC_SIGNUP_ENABLED=true 와 Supabase 가입 허용을 함께 켭니다.
 SIGNUP_ENABLED_ENV = "PUBLIC_SIGNUP_ENABLED"
+# Supabase Auth(bcrypt)가 비밀번호로 쓰는 최대 길이
+PASSWORD_MAX_BYTES = 72
 
 
 class AuthService:
@@ -55,6 +63,10 @@ class AuthService:
 
     # ---------- 회원 권한 판별 ----------
 
+    @staticmethod
+    def is_valid_access_token(value: str | None) -> bool:
+        return bool(value and ACCESS_TOKEN_PATTERN.fullmatch(value))
+
     async def resolve_member(self, user: dict) -> MemberIdentity | None:
         """Supabase 가 검증한 사용자 정보로 회원 프로필을 찾습니다. 로그인 허용 목록에 없으면 None 입니다."""
         user_id = str(user.get("id") or "")
@@ -63,17 +75,22 @@ class AuthService:
         profile = await self.access_repository.find_profile(user_id)
         if not profile or profile.get("login_allowed") is not True or profile.get("role") not in MEMBER_ROLES:
             return None
+        character_key = profile.get("character_key")
         return MemberIdentity(
             user_id=user_id,
             email=str(user.get("email") or ""),
             role=profile["role"],
             display_name=str(profile.get("display_name") or ""),
+            character_key=character_key if character_key in get_args(CharacterKey) else None,
+            must_change_password=profile.get("must_change_password") is not False,
         )
 
     async def authenticate(self, access_token: str | None) -> MemberIdentity:
         """회원 전용·관리자 API 의 입구 검사: 토큰 서명·만료(Supabase 검증) + 로그인 허용 목록."""
         if not access_token:
             raise HTTPException(401, "로그인해 주세요.")
+        if not self.is_valid_access_token(access_token):
+            raise HTTPException(401, "다시 로그인해 주세요.")
         result = await self.repository.auth_api("GET", "user", token=access_token)
         if not result.is_success:
             raise HTTPException(401, "다시 로그인해 주세요.")
@@ -90,48 +107,103 @@ class AuthService:
             "display_name": member.display_name,
             "role": member.role,
             "is_admin": member.role in STAFF_ROLES,
+            "character_key": member.character_key,
+            "must_change_password": member.must_change_password,
         }
 
     @staticmethod
     def guest_result() -> dict:
-        return {"email": None, "display_name": GUEST_DISPLAY_NAME, "role": "guest", "is_admin": False}
+        return {
+            "email": None,
+            "display_name": GUEST_DISPLAY_NAME,
+            "role": "guest",
+            "is_admin": False,
+            "character_key": None,
+            "must_change_password": False,
+        }
 
     # ---------- 로그인·회원가입·로그아웃·현재 사용자 ----------
 
     @staticmethod
     def client_ip(headers: Mapping[str, str], client_host: str) -> str:
-        # Vercel 은 x-real-ip / x-forwarded-for 를 실제 접속 IP 로 채워 넘깁니다.
-        forwarded = headers.get("x-real-ip") or headers.get("x-forwarded-for", "").split(",")[0]
+        # Vercel 은 x-real-ip / x-forwarded-for 를 실제 접속 IP 로 덮어씁니다. 그 밖의 환경에서는 접속자가 꾸며 보낼 수 있어 믿지 않습니다.
+        forwarded = ""
+        if os.getenv("VERCEL"):
+            forwarded = headers.get("x-real-ip") or headers.get("x-forwarded-for", "").split(",")[0]
         return forwarded.strip() or client_host or "unknown"
 
     async def login(self, data: Credentials, client_ip: str) -> tuple[dict, MemberIdentity]:
         """성공하면 (Supabase 세션, 회원 신분)을 돌려줍니다. 토큰은 Controller 가 HttpOnly 쿠키로만 내려줍니다."""
         email = data.email.strip().lower()
-        # 이메일·IP 원문은 저장하지 않고 HMAC 값으로만 셉니다(비밀키가 없으면 _sign 이 503 으로 거부).
-        account_key = self.pseudonym("l", f"{email}|{client_ip}")
-        ip_key = self.pseudonym("i", client_ip)
-        if await self.access_repository.login_blocked(
-            account_key, ip_key, LOGIN_WINDOW_SECONDS, LOGIN_ACCOUNT_LIMIT, LOGIN_IP_LIMIT
-        ):
-            raise HTTPException(429, "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요.")
-
-        result = await self.repository.auth_api(
-            "POST", "token?grant_type=password", body={"email": email, "password": data.password}
-        )
-        if not result.is_success:
-            await self.access_repository.record_failure(account_key, ip_key)
-            raise HTTPException(401, LOGIN_FAILED_MESSAGE)
-
-        session = result.json()
+        session = await self._password_session(email, data.password, client_ip, 401, LOGIN_FAILED_MESSAGE)
         member = await self.resolve_member(session.get("user") or {})
         if not member:
             # 비밀번호가 맞아도 지정되지 않았거나 차단된 계정이면 방금 받은 세션을 바로 폐기합니다.
             await self._revoke_session(session.get("access_token"))
-            await self.access_repository.record_failure(account_key, ip_key)
+            await self.access_repository.fail_attempt(*self._attempt_keys(email, client_ip))
             raise HTTPException(401, LOGIN_FAILED_MESSAGE)
 
-        await self.access_repository.clear_failures(account_key)
+        await self.access_repository.release_attempt(*self._attempt_keys(email, client_ip), clear_account=True)
         return session, member
+
+    def _attempt_keys(self, email: str, client_ip: str) -> tuple[str, str]:
+        # 이메일·IP 원문은 저장하지 않고 HMAC 값으로만 셉니다(비밀키가 없으면 _sign 이 503 으로 거부).
+        return self.pseudonym("l", f"{email}|{client_ip}"), self.pseudonym("i", client_ip)
+
+    async def _password_session(
+        self, email: str, password: str, client_ip: str, failed_status: int, failed_message: str
+    ) -> dict:
+        """비밀번호를 Supabase 로 확인해 새 세션을 받습니다. 로그인과 비밀번호 변경이 같은 시도 횟수 제한을 씁니다.
+
+        시도는 비밀번호 확인 전에 먼저 기록되므로, 성공한 뒤 호출한 쪽에서 release_attempt 로 되돌립니다.
+        """
+        account_key, ip_key = self._attempt_keys(email, client_ip)
+        if await self.access_repository.begin_attempt(
+            account_key, ip_key, LOGIN_WINDOW_SECONDS, LOGIN_ACCOUNT_LIMIT, LOGIN_IP_LIMIT
+        ):
+            raise HTTPException(429, "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요.")
+
+        try:
+            result = await self.repository.auth_api(
+                "POST", "token?grant_type=password", body={"email": email, "password": password}
+            )
+        except HTTPException:
+            # 인증 서버 장애는 비밀번호 오류가 아니므로 실패 횟수에 넣지 않습니다.
+            await self.access_repository.release_attempt(account_key, ip_key, clear_account=False)
+            raise
+        if not result.is_success:
+            await self.access_repository.fail_attempt(account_key, ip_key)
+            raise HTTPException(failed_status, failed_message)
+        return result.json()
+
+    async def change_password(
+        self, member: MemberIdentity, data: PasswordChange, client_ip: str
+    ) -> tuple[dict, MemberIdentity]:
+        """본인 비밀번호 변경: 현재 비밀번호 확인 → 변경 → 임시 비밀번호 상태 해제 → 다른 기기의 세션 폐기."""
+        if data.new_password == data.current_password:
+            raise HTTPException(400, "현재 비밀번호와 다른 비밀번호를 입력해 주세요.")
+        if len(data.new_password.encode()) > PASSWORD_MAX_BYTES:
+            raise HTTPException(400, "비밀번호가 너무 깁니다. 더 짧은 비밀번호를 입력해 주세요.")
+        email = member.email.strip().lower()
+        session = await self._password_session(
+            email, data.current_password, client_ip, 400, "현재 비밀번호를 확인해 주세요."
+        )
+        await self.access_repository.release_attempt(*self._attempt_keys(email, client_ip), clear_account=True)
+        token = session["access_token"]
+        # current_password: Supabase 의 '변경 시 현재 비밀번호 요구' 설정이 켜져 있어도 동작하도록 함께 보냅니다.
+        result = await self.repository.auth_api(
+            "PUT", "user", token=token,
+            body={"password": data.new_password, "current_password": data.current_password},
+        )
+        if not result.is_success:
+            raise HTTPException(400, "사용할 수 없는 비밀번호입니다. 더 복잡한 비밀번호를 입력해 주세요.")
+        await self.access_repository.complete_password_change(member.user_id)
+        try:
+            await self.repository.auth_api("POST", "logout?scope=others", token=token)
+        except HTTPException as error:
+            # 비밀번호는 이미 바뀌었으므로 요청은 성공으로 끝냅니다.
+            logger.warning("other sessions revoke failed: status=%s", error.status_code)
+        return session, member.model_copy(update={"must_change_password": False})
 
     async def _revoke_session(self, access_token: str | None) -> None:
         if access_token:
@@ -154,13 +226,13 @@ class AuthService:
             raise HTTPException(400, "회원가입에 실패했습니다. 입력 내용을 확인해 주세요.")
 
     async def logout(self, access_token: str | None) -> None:
-        if access_token:
+        if self.is_valid_access_token(access_token):
             result = await self.repository.auth_api("POST", "logout?scope=local", token=access_token)
             if not result.is_success and result.status_code not in (401, 403):
                 raise HTTPException(502, "로그아웃에 실패했습니다. 다시 시도하세요.")
 
     async def read_me(self, access_token: str | None, guest_cookie: str | None) -> dict:
-        if access_token:
+        if self.is_valid_access_token(access_token):
             result = await self.repository.auth_api("GET", "user", token=access_token)
             if result.is_success:
                 member = await self.resolve_member(result.json())
@@ -217,8 +289,15 @@ class AuthService:
         return token
 
     async def start_guest(self, access_token: str | None) -> str:
-        if access_token and await self.repository.find_user_id(access_token):
-            raise HTTPException(409, "이미 회원으로 로그인되어 있습니다.")
+        if access_token:
+            try:
+                await self.authenticate(access_token)
+            except HTTPException as error:
+                # 만료됐거나 허용 목록에서 빠진 세션이면 게스트로 시작할 수 있습니다.
+                if error.status_code != 401:
+                    raise
+            else:
+                raise HTTPException(409, "이미 회원으로 로그인되어 있습니다.")
         return self.issue_guest_token()
 
     # ---------- 접속자 신분 판별(활동 기록용) ----------
@@ -240,7 +319,7 @@ class AuthService:
             return None
         visitor_key = self.pseudonym("v", str(visitor_id))
 
-        if not member_user_id and access_token:
+        if not member_user_id and self.is_valid_access_token(access_token):
             member_user_id = await self.repository.find_user_id(access_token)
         if member_user_id:
             return ActorIdentity(actor_type="member", actor_key=self.pseudonym("m", member_user_id), visitor_key=visitor_key)

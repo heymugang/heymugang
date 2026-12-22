@@ -25,8 +25,11 @@ create table if not exists public.member_profiles (
   display_name text not null check (char_length(display_name) between 1 and 63),
   team_name text check (team_name is null or char_length(team_name) between 1 and 50),
   login_allowed boolean not null default true,
-  -- 추후 프로필 이미지·캐릭터 연결용(이번 작업에서는 비워 둡니다)
+  -- true: 최고관리자가 정한 임시 비밀번호 상태. 본인이 새 비밀번호로 바꾸기 전에는 백엔드가 회원 기능을 열지 않습니다.
+  must_change_password boolean not null default false,
+  -- 추후 프로필 이미지 연결용(지금은 비워 둡니다)
   avatar_url text check (avatar_url is null or char_length(avatar_url) <= 500),
+  -- 화면 캐릭터(dog·penguin·fennec_fox·cat). 지정되지 않은 회원은 null
   character_key text check (character_key is null or character_key ~ '^[a-z][a-z0-9_-]{0,39}$'),
   created_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
@@ -70,8 +73,7 @@ begin
 end;
 $$;
 
-drop trigger if exists member_profiles_guard on public.member_profiles;
-create trigger member_profiles_guard
+create or replace trigger member_profiles_guard
   before insert or update or delete on public.member_profiles
   for each row execute function public.member_profiles_guard();
 
@@ -89,7 +91,7 @@ create table if not exists public.member_audit_logs (
   id bigint generated always as identity primary key,
   actor_user_id uuid,
   action text not null check (action in
-    ('owner_seed', 'member_create', 'role_change', 'login_allow', 'login_block', 'password_reset')),
+    ('owner_seed', 'member_create', 'role_change', 'login_allow', 'login_block', 'password_reset', 'password_change')),
   target_user_id uuid not null,
   -- 변경 전·후 역할 등 최소 정보만 담습니다. 비밀번호·토큰·이메일은 넣지 않습니다.
   detail jsonb not null default '{}'::jsonb,
@@ -163,7 +165,7 @@ $$;
 
 create or replace function public.member_register(
   actor uuid, target uuid, new_role text, new_real_name text, new_display_name text, new_team_name text,
-  attached_existing boolean
+  new_character_key text, temporary_password boolean, attached_existing boolean
 )
 returns void
 language plpgsql
@@ -178,8 +180,8 @@ begin
   if exists (select 1 from public.member_profiles where user_id = target) then
     raise exception 'already_registered';
   end if;
-  insert into public.member_profiles (user_id, role, real_name, display_name, team_name, login_allowed, created_by)
-  values (target, new_role, new_real_name, new_display_name, new_team_name, true, actor);
+  insert into public.member_profiles (user_id, role, real_name, display_name, team_name, character_key, login_allowed, must_change_password, created_by)
+  values (target, new_role, new_real_name, new_display_name, new_team_name, new_character_key, true, temporary_password, actor);
   insert into public.member_audit_logs (actor_user_id, action, target_user_id, detail)
   values (actor, 'member_create', target,
           jsonb_build_object('role', new_role, 'team_name', new_team_name, 'attached_existing', attached_existing));
@@ -256,8 +258,26 @@ set search_path = public
 as $$
 begin
   perform public.member_check_password_reset(actor, target);
+  update public.member_profiles set must_change_password = true where user_id = target;
   insert into public.member_audit_logs (actor_user_id, action, target_user_id, detail)
   values (actor, 'password_reset', target, '{}'::jsonb);
+end;
+$$;
+
+-- 본인이 새 비밀번호로 바꾼 뒤 임시 비밀번호 상태를 끝냅니다. 본인 확인(현재 비밀번호)은 백엔드가 Supabase Auth 로 합니다.
+create or replace function public.member_complete_password_change(target uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.member_profiles set must_change_password = false where user_id = target and login_allowed;
+  if not found then
+    raise exception 'not_found';
+  end if;
+  insert into public.member_audit_logs (actor_user_id, action, target_user_id, detail)
+  values (target, 'password_change', target, '{}'::jsonb);
 end;
 $$;
 
@@ -283,20 +303,22 @@ grant select on table public.member_audit_logs to service_role;
 
 revoke all on function public.member_profiles_guard() from public, anon, authenticated, service_role;
 revoke all on function public.member_assert_owner(uuid) from public, anon, authenticated, service_role;
-revoke all on function public.member_register(uuid, uuid, text, text, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.member_register(uuid, uuid, text, text, text, text, text, boolean, boolean) from public, anon, authenticated;
 revoke all on function public.member_update_access(uuid, uuid, text, boolean) from public, anon, authenticated;
 revoke all on function public.member_check_password_reset(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.member_record_password_reset(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.member_complete_password_change(uuid) from public, anon, authenticated;
 revoke all on function public.auth_login_blocked(text, text, integer, integer, integer) from public, anon, authenticated;
 revoke all on function public.auth_login_record_failure(text, text) from public, anon, authenticated;
 revoke all on function public.auth_login_clear(text) from public, anon, authenticated;
-grant execute on function public.member_register(uuid, uuid, text, text, text, text, boolean) to service_role;
+grant execute on function public.member_register(uuid, uuid, text, text, text, text, text, boolean, boolean) to service_role;
 grant execute on function public.member_update_access(uuid, uuid, text, boolean) to service_role;
 grant execute on function public.member_check_password_reset(uuid, uuid) to service_role;
 grant execute on function public.member_record_password_reset(uuid, uuid) to service_role;
+grant execute on function public.member_complete_password_change(uuid) to service_role;
 grant execute on function public.auth_login_blocked(text, text, integer, integer, integer) to service_role;
 grant execute on function public.auth_login_record_failure(text, text) to service_role;
 grant execute on function public.auth_login_clear(text) to service_role;
 
--- 최고관리자 프로필 등록(owner_seed)은 실명이 Git 에 남지 않도록 이 파일에 넣지 않고,
--- 운영 적용 시 별도 SQL 로 한 번만 실행합니다(member_profiles + member_audit_logs 'owner_seed').
+-- 최고관리자 프로필 등록(owner_seed)은 이메일·실명이 Git 에 남지 않도록 이 파일에 넣지 않습니다.
+-- 운영 적용 시 20261222_owner_seed.example.sql 의 자리표시자를 SQL Editor 에서만 채워 한 번 실행합니다.

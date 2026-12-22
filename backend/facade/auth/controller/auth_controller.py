@@ -1,8 +1,15 @@
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
 from ...config.facade_config import ACCESS_COOKIE
-from ...security.security_guard import require_frontend
-from ..model.auth_model import Credentials, GuestSessionResult, SessionResult, SignupResult
+from ...security.security_guard import authenticated_member, require_frontend
+from ..model.auth_model import (
+    Credentials,
+    GuestSessionResult,
+    MemberIdentity,
+    PasswordChange,
+    SessionResult,
+    SignupResult,
+)
 from ..service.auth_service import GUEST_COOKIE, GUEST_SESSION_SECONDS, AuthService
 
 # Facade 인증 API. Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답(쿠키 포함) 반환만 합니다.
@@ -52,6 +59,20 @@ async def login(data: Credentials, request: Request, response: Response) -> Sess
     clear_cookie(request, response, GUEST_COOKIE)
     request.state.activity_member_id = member.user_id
     return SessionResult(**AuthService.member_result(member))
+
+
+@session_router.post("/auth/password", dependencies=[Depends(require_frontend)])
+async def change_password(
+    data: PasswordChange,
+    request: Request,
+    response: Response,
+    member: MemberIdentity = Depends(authenticated_member),
+) -> SessionResult:
+    service = AuthService()
+    client_ip = service.client_ip(request.headers, request.client.host if request.client else "")
+    session, updated = await service.change_password(member, data, client_ip)
+    set_session_cookie(request, response, session)
+    return SessionResult(**AuthService.member_result(updated))
 
 
 @session_router.post("/signup", dependencies=[Depends(require_frontend)])

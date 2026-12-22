@@ -13,7 +13,7 @@ type Message = { role: "나" | "헤이무강" | "오류"; text: string };
 
 const chatButtonClass = "h-auto border border-input px-3 py-2 text-base font-normal";
 
-export function Chat({ email }: { email: string }) {
+export function Chat({ displayName }: { displayName: string }) {
   const { logoutToHome } = useAuthNavigation();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -67,7 +67,7 @@ export function Chat({ email }: { email: string }) {
       <header className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <h1 className="text-2xl">헤이무강</h1>
         <div className="flex items-center gap-2.5 text-[0.9rem]">
-          <span>{email}</span>
+          <span>{displayName}</span>
           <Button
             type="button"
             variant="secondary"
@@ -120,6 +120,7 @@ export function Chat({ email }: { email: string }) {
         <Label htmlFor="question" className="text-base font-normal">질문</Label>
         <Input
           id="question"
+          maxLength={500}
           placeholder="질문을 입력하세요."
           value={question}
           onChange={(event) => setQuestion(event.target.value)}

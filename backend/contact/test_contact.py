@@ -98,6 +98,7 @@ def client(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(contact_service, "ContactStoreService", FakeStore)
     monkeypatch.setattr(mailbox_service, "ContactStoreService", FakeStore)
     monkeypatch.setenv("RESEND_API_KEY", "test-key")
+    monkeypatch.setenv("VERCEL", "1")  # 프록시 헤더의 접속 IP 를 쓰는 운영 환경
     SENT.clear()
     monkeypatch.setattr(resend.Emails, "send", lambda params: SENT.append(params) or {"id": "email-1"})
 

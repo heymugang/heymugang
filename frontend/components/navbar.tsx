@@ -12,12 +12,15 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  UserCog,
 } from "lucide-react";
+import { CharacterSprite } from "@/components/pixel-sprite";
 import { ContactMailDialog } from "@/components/contact-mail-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
 import { api } from "@/lib/api";
+import { homePath } from "@/lib/home-path";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 
@@ -477,6 +480,12 @@ export function Navbar() {
               <nav aria-label="주 메뉴" className="relative p-3">
                 {user !== undefined && (
                   <>
+                    {user && (
+                      <div className="flex items-center gap-3 px-3 py-2">
+                        {user.character_key && <CharacterSprite character={user.character_key} className="size-9" />}
+                        <span className="truncate text-sm font-semibold">{user.display_name}</span>
+                      </div>
+                    )}
                     {user
                       ? launcherButton(
                           "logout",
@@ -508,7 +517,8 @@ export function Navbar() {
                     { pressed: showIntro },
                   )}
                   {user && launcherLink("/chat", "채팅", <MessageCircle />)}
-                  {user?.isAdmin && launcherLink("/admin", "관리자", <ShieldCheck />)}
+                  {user && user.role !== "guest" && launcherLink("/account", "계정 설정", <UserCog />)}
+                  {user?.is_admin && launcherLink(homePath(user.role), "관리자", <ShieldCheck />)}
                 </div>
               </nav>
             </div>

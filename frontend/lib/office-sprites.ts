@@ -1,4 +1,5 @@
 import type { AgentId } from "@/lib/office-types";
+import type { CharacterKey } from "@/store/auth-store";
 
 // 16×16 픽셀 상반신 스프라이트. 이미지 파일 없이 문자 격자와 팔레트로 그립니다.
 // "." = 투명, 그 밖의 글자 = 팔레트 색. 오버레이의 "." 은 기본 격자를 그대로 둡니다.
@@ -225,6 +226,81 @@ export const AGENT_SPRITES: Record<AgentId, Sprite> = {
   qa: QA,
   saju: MANSU_DORYEONG,
   ceo_mansu: CEO_MANSU,
+};
+
+// 회원 캐릭터: 펭귄(남색 등·흰 배), 사막여우(큰 귀·모래색 털), 고양이(회색 줄무늬)
+const PENGUIN: Sprite = {
+  rows: [
+    "................",
+    ".....kkkkkk.....",
+    "...kknnnnnnkk...",
+    "..knnnnnnnnnnk..",
+    "..knwwwnnwwwnk..",
+    ".knwwwwwwwwwwnk.",
+    ".knwwewwwwewwnk.",
+    ".knwwewwwwewwnk.",
+    ".knwbwwoowwbwnk.",
+    ".knnwwwoowwwnnk.",
+    "..knnwwwwwwnnk..",
+    ".knnccccccccnnk.",
+    "knnnwwwwwwwwnnnk",
+    "knnwwwwwwwwwwnnk",
+    "knnwwwwwwwwwwnnk",
+    "kknwwwwwwwwwwnkk",
+  ],
+  palette: { k: "#1d1626", n: "#33456e", w: "#fbf8f4", e: "#1d1626", o: "#f59e2e", b: "#f7a8bb", c: "#5fb3e6" },
+};
+
+const FENNEC_FOX: Sprite = {
+  rows: [
+    "kk............kk",
+    "kfkk........kkfk",
+    "kfpfk......kfpfk",
+    "kfppfk....kfppfk",
+    "kfpppfk..kfpppfk",
+    ".kfppfkkkkfppfk.",
+    ".kffffffffffffk.",
+    "..kffffffffffk..",
+    "..kffeffffeffk..",
+    "..kwfeffffefwk..",
+    "..kwwwwnnwwwwk..",
+    "...kwwwkkwwwk...",
+    "....kkwwwwkk....",
+    "...kffwwwwffk...",
+    "..kfffwwwwfffk..",
+    "..kfffwwwwfffk..",
+  ],
+  palette: { k: "#3b2a2a", f: "#eebf82", p: "#f6b8c6", w: "#fff6e6", e: "#1d1626", n: "#1d1626" },
+};
+
+const CAT: Sprite = {
+  rows: [
+    "................",
+    "..kk........kk..",
+    ".kgpk......kpgk.",
+    ".kgppkkkkkkppgk.",
+    ".kggggsggsggggk.",
+    ".kggggsggsggggk.",
+    "kggggggggggggggk",
+    "kgggyeggggyegggk",
+    "kgggyeggggyegggk",
+    "ksgwwwwnnwwwwgsk",
+    "kggwwwkwwkwwwggk",
+    ".kggwwwwwwwwggk.",
+    "..kkggggggggkk..",
+    "..krrrrrrrrrrk..",
+    ".kgggwwwwwwgggk.",
+    ".ksggwwwwwwggsk.",
+  ],
+  palette: { k: "#2a1f3d", g: "#a9adb8", s: "#747a8a", w: "#fbf8f4", p: "#f6b8c6", y: "#f2c84b", e: "#1d1626", n: "#e58a9b", r: "#e25555" },
+};
+
+export const CHARACTER_SPRITES: Record<CharacterKey, Sprite> = {
+  // 강아지는 기존 공식 만수 캐릭터를 그대로 씁니다.
+  dog: CEO_MANSU,
+  penguin: PENGUIN,
+  fennec_fox: FENNEC_FOX,
+  cat: CAT,
 };
 
 export type PixelRun = { x: number; y: number; width: number; color: string };

@@ -6,6 +6,7 @@ import Image from "next/image"
 
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import type { AuthUser } from "@/store/auth-store"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -18,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 
 type LoginFormProps = React.ComponentProps<"div"> & {
-  onLogin?: (email: string, isAdmin?: boolean) => void
+  onLogin?: (user: AuthUser) => void
   onGuest?: () => void
 }
 
@@ -28,12 +29,10 @@ export function LoginForm({
   onGuest,
   ...props
 }: LoginFormProps) {
-  const [mode, setMode] = useState<"login" | "signup">("login")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
-  const [notice, setNotice] = useState("")
   const [guestPending, setGuestPending] = useState(false)
 
   // 게스트로 시작하기: 백엔드가 HttpOnly 게스트 세션 쿠키를 발급합니다(관리자 기능은 사용할 수 없음).
@@ -41,7 +40,6 @@ export function LoginForm({
     if (pending || guestPending) return
     setGuestPending(true)
     setError("")
-    setNotice("")
     try {
       await api<{ role: "guest" }>("/auth/guest", {})
       onGuest?.()
@@ -58,38 +56,10 @@ export function LoginForm({
     if (!trimmedEmail || !password || pending) return
     setPending(true)
     setError("")
-    setNotice("")
     try {
-      if (mode === "login") {
-        const user = await api<{ email: string; is_admin?: boolean }>("/login", {
-          email: trimmedEmail,
-          password,
-        })
-        onLogin?.(user.email, Boolean(user.is_admin))
-      } else {
-        const result = await api<{
-          email: string
-          confirmed: boolean
-          is_admin?: boolean
-        }>("/signup", {
-          email: trimmedEmail,
-          password,
-        })
-        if (result.confirmed) {
-          onLogin?.(result.email, Boolean(result.is_admin))
-        } else {
-          setNotice("가입 확인 이메일을 보냈습니다. 이메일 인증 후 로그인해 주세요.")
-          setMode("login")
-        }
-      }
+      onLogin?.(await api<AuthUser>("/login", { email: trimmedEmail, password }))
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : mode === "login"
-            ? "로그인 오류"
-            : "회원가입 오류"
-      )
+      setError(err instanceof Error ? err.message : "로그인 오류")
     } finally {
       setPending(false)
     }
@@ -102,13 +72,9 @@ export function LoginForm({
           <form className="p-6 md:p-8" onSubmit={handleSubmit}>
             <FieldGroup>
               <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-2xl font-bold">
-                  {mode === "login" ? "Welcome back" : "Create an account"}
-                </h1>
+                <h1 className="text-2xl font-bold">Welcome back</h1>
                 <p className="text-balance text-muted-foreground">
-                  {mode === "login"
-                    ? "Login to your 헤이무강 account"
-                    : "Sign up for your 헤이무강 account"}
+                  Login to your 헤이무강 account
                 </p>
               </div>
               <Field>
@@ -136,17 +102,12 @@ export function LoginForm({
                 <Input
                   id="password"
                   type="password"
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
                 />
               </Field>
-              {notice && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {notice}
-                </p>
-              )}
               {error && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
@@ -154,13 +115,7 @@ export function LoginForm({
               )}
               <Field>
                 <Button type="submit" disabled={pending || guestPending}>
-                  {pending
-                    ? mode === "login"
-                      ? "Logging in…"
-                      : "Signing up…"
-                    : mode === "login"
-                      ? "Login"
-                      : "Sign up"}
+                  {pending ? "Logging in…" : "Login"}
                 </Button>
               </Field>
               <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
@@ -176,41 +131,11 @@ export function LoginForm({
                   {guestPending ? "게스트로 시작하는 중…" : "게스트로 시작하기"}
                 </Button>
                 <FieldDescription className="text-center text-xs">
-                  게스트는 관리자 기능을 제외한 서비스를 둘러볼 수 있어요.
+                  게스트는 공개 서비스를 둘러볼 수 있어요.
                 </FieldDescription>
               </Field>
               <FieldDescription className="text-center">
-                {mode === "login" ? (
-                  <>
-                    Don&apos;t have an account?{" "}
-                    <button
-                      type="button"
-                      className="underline underline-offset-4 hover:text-primary"
-                      onClick={() => {
-                        setMode("signup")
-                        setError("")
-                        setNotice("")
-                      }}
-                    >
-                      Sign up
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Already have an account?{" "}
-                    <button
-                      type="button"
-                      className="underline underline-offset-4 hover:text-primary"
-                      onClick={() => {
-                        setMode("login")
-                        setError("")
-                        setNotice("")
-                      }}
-                    >
-                      Login
-                    </button>
-                  </>
-                )}
+                회원 로그인은 지정된 계정만 할 수 있어요. 외부 방문자는 게스트로 이용해 주세요.
               </FieldDescription>
             </FieldGroup>
           </form>

@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "@/components/navbar";
+import { PasswordChangeForm } from "@/components/password-change-form";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -36,6 +37,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               로그인 상태 확인 중…
             </p>
           </div>
+        ) : user?.must_change_password ? (
+          <PasswordChangeForm forced />
         ) : (
           children
         )}
