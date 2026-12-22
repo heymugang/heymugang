@@ -6,14 +6,22 @@ from ..activity.controller.activity_controller import router as activity_router
 from ..activity.middleware.activity_middleware import install_activity_middleware
 from ..auth.controller.auth_controller import router as guest_router
 from ..auth.controller.auth_controller import session_router
-from ..security.security_guard import current_member_or_guest, current_user, require_admin, require_frontend
+from ..security.security_guard import (
+    current_member_or_guest,
+    current_user,
+    require_admin,
+    require_frontend,
+    require_owner,
+)
 
 # 접근 등급 → 보안 의존성. Hub 는 이 표를 받아 Spoke 라우터에 붙입니다.
+# 표에 없는 등급으로 등록된 Spoke 는 앱 시작 시 오류가 나서 열리지 않습니다(기본 거부).
 ACCESS_DEPENDENCIES = {
     "public": [Depends(require_frontend)],
     "member": [Depends(require_frontend), Depends(current_user)],
     "member_or_guest": [Depends(require_frontend), Depends(current_member_or_guest)],
     "admin": [Depends(require_frontend), Depends(require_admin)],
+    "owner": [Depends(require_frontend), Depends(require_owner)],
 }
 
 

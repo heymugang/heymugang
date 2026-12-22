@@ -1,15 +1,40 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # 접속자 신분: 비로그인 방문자 / 게스트 / 회원. DB 컬럼 activity_logs.actor_type 의 check 제약과 같아야 합니다.
 ActorType = Literal["visitor", "guest", "member"]
+# 회원 역할: DB 컬럼 member_profiles.role 의 check 제약과 같아야 합니다.
+MemberRole = Literal["owner", "admin", "user"]
 
 
-# POST /login, /signup 요청 스키마(backend/main.py 에서 이동)
+# POST /login, /signup 요청 스키마(backend/main.py 에서 이동). 지나치게 긴 입력은 Supabase 로 넘기기 전에 막습니다.
 class Credentials(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+# POST /login, GET /me 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 MeResponse 와 같아야 합니다.
+class SessionResult(BaseModel):
+    email: str | None
+    display_name: str
+    role: Literal["owner", "admin", "user", "guest"]
+    is_admin: bool
+
+
+# POST /signup 응답 스키마. 가입해도 지정 회원으로 등록되기 전에는 로그인할 수 없어 항상 confirmed=False 입니다.
+class SignupResult(BaseModel):
     email: str
-    password: str
+    confirmed: Literal[False]
+    is_admin: Literal[False]
+
+
+# 인증된 회원 신분(내부 전달용). Facade 가 request.state.member 에 담아 Spoke 에 넘깁니다.
+class MemberIdentity(BaseModel):
+    user_id: str
+    email: str
+    role: MemberRole
+    display_name: str
 
 
 # POST /auth/guest 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 타입과 같아야 합니다.
