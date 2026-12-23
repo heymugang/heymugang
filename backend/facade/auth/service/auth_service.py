@@ -83,7 +83,12 @@ class AuthService:
             display_name=str(profile.get("display_name") or ""),
             character_key=character_key if character_key in get_args(CharacterKey) else None,
             must_change_password=profile.get("must_change_password") is not False,
+            activity_key=self.member_activity_key(user_id),
         )
+
+    def member_activity_key(self, user_id: str) -> str | None:
+        """활동 기록(resolve_actor)과 같은 회원 가명. 비밀키가 없으면 None(활동 기록도 남지 않는 상태)."""
+        return self.pseudonym("m", user_id) if self._secret() else None
 
     async def authenticate(self, access_token: str | None) -> MemberIdentity:
         """회원 전용·관리자 API 의 입구 검사: 토큰 서명·만료(Supabase 검증) + 로그인 허용 목록."""

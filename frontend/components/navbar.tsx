@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CircleUserRound,
   Grip,
   Info,
   Mail,
@@ -19,8 +20,8 @@ import { ContactMailDialog } from "@/components/contact-mail-dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
-import { api } from "@/lib/api";
 import { homePath } from "@/lib/home-path";
+import { logout } from "@/lib/logout";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 
@@ -251,7 +252,7 @@ export function Navbar() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
-      await api("/logout", {});
+      await logout();
       logoutToHome();
     } catch {
       // 로그아웃 요청 실패 시 현재 상태 유지
@@ -451,6 +452,14 @@ export function Navbar() {
             <Link href="/">홈</Link>
           </Button>
         )}
+        {user && user.role !== "guest" && (
+          <Button asChild variant="outline" aria-label="마이페이지" title="마이페이지">
+            <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined}>
+              <CircleUserRound aria-hidden="true" />
+              <span className="hidden sm:inline">마이페이지</span>
+            </Link>
+          </Button>
+        )}
         <div ref={launcherRef} className="relative">
           <Button
             type="button"
@@ -517,7 +526,7 @@ export function Navbar() {
                     { pressed: showIntro },
                   )}
                   {user && launcherLink("/chat", "채팅", <MessageCircle />)}
-                  {user && user.role !== "guest" && launcherLink("/account", "계정 설정", <UserCog />)}
+                  {user && user.role !== "guest" && launcherLink("/account", "마이페이지", <UserCog />)}
                   {user?.is_admin && launcherLink(homePath(user.role), "관리자", <ShieldCheck />)}
                 </div>
               </nav>

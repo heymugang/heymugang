@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "@/components/navbar";
 import { PasswordChangeForm } from "@/components/password-change-form";
+import { useOfficeHeartbeat } from "@/hooks/use-office-heartbeat";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -16,12 +17,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     void loadSession();
   }, [loadSession]);
 
+  // OWNER·ADMIN 접속 상태(HEYMUGANG OFFICE 자리). 임시 비밀번호 상태에서는 보내지 않습니다.
+  useOfficeHeartbeat(Boolean(user?.is_admin && !user.must_change_password));
+
   // 화면 접속 기록: 오늘 방문자 집계(기존) + 접속 및 활동 이력의 화면 조회. 새로고침 중복은 백엔드가 막습니다.
   useEffect(() => {
     api("/visit", { path: pathname }).catch(() => {});
   }, [pathname]);
 
-  const checkingSession = user === undefined && pathname !== "/saju";
+  // 초대 메일의 비밀번호 설정 화면은 로그인 상태와 관계없이 열립니다(로그인 전 회원이 쓰는 화면).
+  const isSetPassword = pathname === "/set-password";
+  const checkingSession = user === undefined && pathname !== "/saju" && !isSetPassword;
 
   return (
     <div
@@ -37,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               로그인 상태 확인 중…
             </p>
           </div>
-        ) : user?.must_change_password ? (
+        ) : user?.must_change_password && !isSetPassword ? (
           <PasswordChangeForm forced />
         ) : (
           children

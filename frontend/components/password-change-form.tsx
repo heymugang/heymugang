@@ -12,10 +12,12 @@ import { useAuthStore, type AuthUser } from "@/store/auth-store";
 type PasswordChangeFormProps = {
   /** true: 임시 비밀번호로 처음 로그인한 회원. 바꾸기 전에는 백엔드도 회원 기능을 열지 않습니다. */
   forced?: boolean;
+  /** true: 마이페이지 안의 카드로만 그립니다(화면 전체 배경 없이). */
+  embedded?: boolean;
 };
 
-/** 비밀번호 변경: 최초 로그인(forced)과 계정 설정(/account)에서 함께 씁니다. */
-export function PasswordChangeForm({ forced = false }: PasswordChangeFormProps) {
+/** 비밀번호 변경: 최초 로그인(forced)과 마이페이지(/account)에서 함께 씁니다. */
+export function PasswordChangeForm({ forced = false, embedded = false }: PasswordChangeFormProps) {
   const setUser = useAuthStore((state) => state.setUser);
   const { unauthorized } = useAuthNavigation();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -57,12 +59,15 @@ export function PasswordChangeForm({ forced = false }: PasswordChangeFormProps) 
     }
   }
 
-  return (
-    <main className="flex flex-1 items-center justify-center bg-muted p-6">
-      <Card className="w-full max-w-sm">
+  const card = (
+      <Card className={embedded ? "w-full" : "w-full max-w-sm"}>
         <CardHeader>
           <CardTitle>
-            <h1>{forced ? "새 비밀번호 설정" : "비밀번호 변경"}</h1>
+            {embedded ? (
+              <h2>비밀번호 변경</h2>
+            ) : (
+              <h1>{forced ? "새 비밀번호 설정" : "비밀번호 변경"}</h1>
+            )}
           </CardTitle>
           <CardDescription>
             {forced
@@ -134,6 +139,8 @@ export function PasswordChangeForm({ forced = false }: PasswordChangeFormProps) 
           )}
         </CardContent>
       </Card>
-    </main>
   );
+
+  if (embedded) return card;
+  return <main className="flex flex-1 items-center justify-center bg-muted p-6">{card}</main>;
 }

@@ -48,6 +48,9 @@ class MemberIdentity(BaseModel):
     display_name: str
     character_key: CharacterKey | None
     must_change_password: bool
+    # 이 회원의 활동 기록 가명(activity_logs.actor_key, m_ + HMAC 16자리). 비밀키가 없으면 None.
+    # Spoke 가 '본인 이용 내역'만 조회할 수 있게 Facade 가 계산해 넘깁니다(비밀키는 넘기지 않음). API 응답으로 내보내지 않습니다.
+    activity_key: str | None = None
 
 
 # POST /auth/guest 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 타입과 같아야 합니다.

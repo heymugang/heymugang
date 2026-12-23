@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
-import { api } from "@/lib/api";
+import { logout } from "@/lib/logout";
 import type { AuthUser } from "@/store/auth-store";
 
 type AdminHeaderProps = {
@@ -24,7 +24,7 @@ export function AdminHeader({ title, user, children }: AdminHeaderProps) {
     setLoggingOut(true);
     setError("");
     try {
-      await api("/logout", {});
+      await logout();
       logoutToHome();
     } catch (err) {
       setError(err instanceof Error ? err.message : "로그아웃 오류");

@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 from typing import Any, NoReturn, get_args
 
 from fastapi import HTTPException
@@ -9,6 +10,7 @@ from ..model.member_model import (
     CharacterKey,
     MemberActionResult,
     MemberCreate,
+    MemberInvitation,
     MemberItem,
     MemberList,
     MemberRegister,
@@ -34,7 +36,46 @@ RULE_ERRORS: dict[str, tuple[int, str]] = {
     "already_registered": (409, "이미 등록된 회원입니다."),
     "email_exists": (409, "이미 있는 계정입니다. 회원 목록에서 기존 계정을 등록해 주세요."),
     "weak_password": (400, "사용할 수 없는 비밀번호입니다. 더 복잡한 비밀번호를 입력해 주세요."),
+    "login_blocked": (409, "로그인이 차단된 회원에게는 초대 메일을 보낼 수 없습니다."),
+    "invitation_not_needed": (
+        409, "이미 비밀번호를 설정한 회원입니다. 비밀번호를 잊었다면 임시 비밀번호 재설정을 이용해 주세요."
+    ),
+    "not_ready": (503, "초대 메일 기능의 DB 설정이 아직 적용되지 않았습니다."),
+    "invitation_too_soon": (429, "방금 초대 메일을 보냈습니다. 30초 뒤에 다시 시도해 주세요."),
 }
+
+
+def parse_time(value: Any) -> datetime | None:
+    """Supabase 가 돌려준 ISO 시각 문자열 → datetime(UTC 기준 비교용). 읽을 수 없으면 None."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def invitation_status(row: dict[str, Any] | None, now: datetime) -> MemberInvitation:
+    """초대 기록 1건 → 화면에 보여 줄 상태. 사용 > 무효화 > 실패 > 만료 > 발송 중 > 발송됨 순으로 판단합니다."""
+    if not row:
+        return MemberInvitation(status="not_sent", sent_at=None, expires_at=None, used_at=None)
+    expires_at = parse_time(row.get("expires_at"))
+    if row.get("used_at"):
+        status = "used"
+    elif row.get("delivery_status") == "failed":
+        status = "failed"
+    elif row.get("revoked_at"):
+        status = "revoked"
+    elif expires_at is None or expires_at <= now:
+        status = "expired"
+    elif row.get("delivery_status") == "pending":
+        status = "pending"
+    else:
+        status = "sent"
+    return MemberInvitation(
+        status=status, sent_at=row.get("sent_at"), expires_at=row.get("expires_at"), used_at=row.get("used_at"),
+    )
 
 
 class MemberService:
@@ -78,7 +119,9 @@ class MemberService:
         except MemberRuleError as error:
             self._raise_rule(error)
 
-    def _to_item(self, user: dict[str, Any], profile: dict[str, Any] | None) -> MemberItem:
+    def _to_item(
+        self, user: dict[str, Any], profile: dict[str, Any] | None, invitation: MemberInvitation | None = None
+    ) -> MemberItem:
         email = str(user.get("email") or "")
         row = profile or {}
         character_key = row.get("character_key")
@@ -94,12 +137,28 @@ class MemberService:
             must_change_password=row.get("must_change_password") is True,
             created_at=user.get("created_at"),
             last_sign_in_at=user.get("last_sign_in_at"),
+            invitation=invitation,
         )
 
     async def list_members(self) -> MemberList:
-        users, profiles = await asyncio.gather(self.repository.find_users(), self.repository.find_profiles())
+        users, profiles, invitations = await asyncio.gather(
+            self.repository.find_users(), self.repository.find_profiles(), self.repository.find_invitations()
+        )
         by_id = {str(row["user_id"]): row for row in profiles}
-        items = [self._to_item(user, by_id.get(str(user["id"]))) for user in users]
+        # 초대 기록은 최근 순으로 오므로 회원마다 첫 행이 최근 초대입니다. 테이블이 없으면(None) 상태를 비워 둡니다.
+        latest: dict[str, dict[str, Any]] = {}
+        for row in invitations or []:
+            latest.setdefault(str(row["user_id"]), row)
+        now = datetime.now(timezone.utc)
+
+        def invitation_of(user_id: str) -> MemberInvitation | None:
+            if invitations is None or user_id not in by_id:
+                return None
+            return invitation_status(latest.get(user_id), now)
+
+        items = [
+            self._to_item(user, by_id.get(str(user["id"])), invitation_of(str(user["id"]))) for user in users
+        ]
         items.sort(key=lambda item: (ROLE_ORDER.get(item.role or "", 9), item.real_name or "", item.email))
         return MemberList(items=items, total_count=len(items))
 

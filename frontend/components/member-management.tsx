@@ -13,8 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MemberInvitationDialog } from "@/components/member-invitation-dialog";
 import { api, ApiError } from "@/lib/api";
 import {
+  INVITATION_STATUS_LABELS,
   ROLE_LABELS,
   type AssignableRole,
   type MemberActionResult,
@@ -28,12 +30,16 @@ import {
 } from "@/lib/member-types";
 
 // 모든 변경은 대상과 내용을 확인하는 대화상자를 거칩니다.
+// 초대 메일(invitation)은 미리보기·발송·상태 확인을 한 대화상자에서 처리합니다.
 type MemberAction =
+  | { kind: "invitation"; member: MemberItem }
   | { kind: "create" }
   | { kind: "register"; member: MemberItem }
   | { kind: "role"; member: MemberItem; role: AssignableRole }
   | { kind: "login_access"; member: MemberItem; login_allowed: boolean }
   | { kind: "password"; member: MemberItem };
+
+type MemberFormAction = Exclude<MemberAction, { kind: "invitation" }>;
 
 type MemberRequest =
   | MemberCreate
@@ -51,7 +57,13 @@ function memberStatus(member: MemberItem) {
   return member.must_change_password ? "임시 비밀번호" : "사용 중";
 }
 
-function actionText(action: MemberAction): { title: string; description: string; submit: string } {
+function invitationText(member: MemberItem) {
+  if (!member.role || member.role === "owner") return "-";
+  if (!member.invitation) return "확인 불가";
+  return INVITATION_STATUS_LABELS[member.invitation.status];
+}
+
+function actionText(action: MemberFormAction): { title: string; description: string; submit: string } {
   switch (action.kind) {
     case "create":
       return {
@@ -86,7 +98,7 @@ function actionText(action: MemberAction): { title: string; description: string;
   }
 }
 
-function buildRequest(action: MemberAction, form: FormData): { path: string; body: MemberRequest } {
+function buildRequest(action: MemberFormAction, form: FormData): { path: string; body: MemberRequest } {
   const text = (name: string) => String(form.get(name) ?? "");
   const profile = (): MemberRegister => ({
     real_name: text("real_name").trim(),
@@ -178,7 +190,7 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
             <tr>
-              {["표시 이름", "본명", "이메일", "권한", "상태", "관리"].map((label) => (
+              {["표시 이름", "본명", "이메일", "권한", "상태", "초대 메일", "관리"].map((label) => (
                 <th key={label} scope="col" className="px-4 py-2.5 font-medium">
                   {label}
                 </th>
@@ -201,6 +213,7 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
                 <td className="px-4 py-2.5">{member.email}</td>
                 <td className="px-4 py-2.5">{member.role ? ROLE_LABELS[member.role] : "-"}</td>
                 <td className="px-4 py-2.5">{memberStatus(member)}</td>
+                <td className="px-4 py-2.5">{invitationText(member)}</td>
                 <td className="px-4 py-2.5">
                   <MemberActions member={member} onSelect={openAction} />
                 </td>
@@ -208,7 +221,7 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
             ))}
             {!members?.length && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
+                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
                   {members ? "회원이 없습니다." : error ? "-" : "불러오는 중…"}
                 </td>
               </tr>
@@ -218,8 +231,15 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          {action && (
+        <DialogContent className={action?.kind === "invitation" ? "sm:max-w-3xl" : undefined}>
+          {action?.kind === "invitation" ? (
+            <MemberInvitationDialog
+              key={action.member.user_id}
+              member={action.member}
+              onError={handleError}
+              onSent={() => void loadMembers()}
+            />
+          ) : action && (
             <MemberActionForm
               action={action}
               onError={handleError}
@@ -261,12 +281,15 @@ function MemberActions({ member, onSelect }: { member: MemberItem; onSelect: (ac
       <Button type="button" size="sm" variant="outline" onClick={() => onSelect({ kind: "password", member })}>
         비밀번호 재설정
       </Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => onSelect({ kind: "invitation", member })}>
+        초대 메일
+      </Button>
     </span>
   );
 }
 
 type MemberActionFormProps = {
-  action: MemberAction;
+  action: MemberFormAction;
   onError: (error: unknown) => string;
   onDone: () => void;
 };

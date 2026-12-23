@@ -11,7 +11,10 @@ from spokes.admin.controller.admin_controller import owner_router as activity_lo
 from spokes.admin.controller.admin_controller import router as admin_router
 from spokes.chat.controller.chat_controller import router as chat_router
 from spokes.launcher.feature.controller.feature_controller import router as feature_router
+from spokes.member.controller.invitation_controller import router as member_invitation_router
 from spokes.member.controller.member_controller import router as member_router
+from spokes.member.controller.mypage_controller import router as mypage_router
+from spokes.office.controller.presence_controller import router as office_presence_router
 from spokes.seoul.controller.cctv_controller import router as cctv_router
 from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
@@ -60,8 +63,14 @@ class SpokeRegistry:
             SpokeEntry("mailbox", mailbox_router, "owner"),
             # 만수도령 사주 요청 관리(OWNER 전용)
             SpokeEntry("saju_admin", saju_admin_router, "owner"),
-            # 회원 관리: 목록·계정 생성·권한 변경·로그인 허용/차단·비밀번호 재설정(OWNER 전용)
+            # 회원 관리: 목록·계정 생성·권한 변경·로그인 허용/차단·비밀번호 재설정·초대 메일(OWNER 전용)
             SpokeEntry("member", member_router, "owner"),
+            # 초대 메일 링크로 최초 비밀번호 설정: 로그인 전이라 Origin 검사만 하고, 링크 검증은 Service·DB 함수가 합니다.
+            SpokeEntry("member_invitation", member_invitation_router, "public"),
+            # 마이페이지: 로그인한 회원 본인 정보·이용 내역(OWNER·ADMIN·USER, 게스트 불가)
+            SpokeEntry("mypage", mypage_router, "member"),
+            # HEYMUGANG OFFICE 실시간 접속 상태: 자리별 접속 여부 조회·heartbeat(OWNER·ADMIN)
+            SpokeEntry("office_presence", office_presence_router, "admin"),
         )
 
     def activities(self) -> dict[tuple[str, str], UsageService]:

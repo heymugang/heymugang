@@ -3,6 +3,8 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 
 from ..model.member_model import (
+    InvitationPreview,
+    InvitationSendResult,
     MemberActionResult,
     MemberCreate,
     MemberList,
@@ -11,6 +13,7 @@ from ..model.member_model import (
     MemberRegister,
     MemberRoleUpdate,
 )
+from ..service.invitation_service import InvitationService
 from ..service.member_service import MemberService
 
 # 회원 관리(최고관리자 전용). 권한 검증은 Hub 등록 시(backend/hub/spoke_registry.py, 접근 등급 owner) Facade 의 require_owner 의존성으로 겁니다(request.state.member 를 채웁니다).
@@ -48,3 +51,20 @@ async def update_login_access(
 @router.post("/{user_id}/password")
 async def reset_password(user_id: UUID, data: MemberPasswordReset, request: Request) -> MemberActionResult:
     return await MemberService().reset_password(request.state.member.user_id, str(user_id), data.password)
+
+
+# ---------- 초대 메일: 미리보기·발송(재발송)·상태 확인 ----------
+
+@router.get("/{user_id}/invitation")
+async def invitation_status(user_id: UUID) -> InvitationSendResult:
+    return await InvitationService().status(str(user_id), with_delivery_event=True)
+
+
+@router.get("/{user_id}/invitation/preview")
+async def invitation_preview(user_id: UUID) -> InvitationPreview:
+    return await InvitationService().preview(str(user_id))
+
+
+@router.post("/{user_id}/invitation")
+async def send_invitation(user_id: UUID, request: Request) -> InvitationSendResult:
+    return await InvitationService().send(request.state.member.user_id, str(user_id))
