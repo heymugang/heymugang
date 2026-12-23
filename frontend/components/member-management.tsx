@@ -13,12 +13,14 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MemberBulkInvitationDialog } from "@/components/member-bulk-invitation-dialog";
 import { MemberInvitationDialog } from "@/components/member-invitation-dialog";
 import { api, ApiError } from "@/lib/api";
 import {
   INVITATION_STATUS_LABELS,
   ROLE_LABELS,
   type AssignableRole,
+  type InvitationStatus,
   type MemberActionResult,
   type MemberCreate,
   type MemberItem,
@@ -33,13 +35,40 @@ import {
 // 초대 메일(invitation)은 미리보기·발송·상태 확인을 한 대화상자에서 처리합니다.
 type MemberAction =
   | { kind: "invitation"; member: MemberItem }
+  | { kind: "bulk_invitation"; members: MemberItem[] }
   | { kind: "create" }
   | { kind: "register"; member: MemberItem }
   | { kind: "role"; member: MemberItem; role: AssignableRole }
   | { kind: "login_access"; member: MemberItem; login_allowed: boolean }
   | { kind: "password"; member: MemberItem };
 
-type MemberFormAction = Exclude<MemberAction, { kind: "invitation" }>;
+type MemberFormAction = Exclude<MemberAction, { kind: "invitation" } | { kind: "bulk_invitation" }>;
+
+type RoleFilter = "all" | "admin" | "user";
+
+// 일괄 발송은 아직 쓸 수 있는 링크가 없는 회원만 대상입니다.
+// 발송됨·발송 중(유효한 링크가 있을 수 있음)과 설정 완료는 제외하고, 재발송은 회원별 "초대 메일"에서 합니다.
+const BULK_SENDABLE: ReadonlySet<InvitationStatus> = new Set(["not_sent", "failed", "expired", "revoked"]);
+
+/** OWNER·미등록·로그인 차단·비밀번호 설정 완료·이미 발송된 회원은 선택할 수 없습니다. */
+function bulkSelectable(member: MemberItem) {
+  return (
+    (member.role === "admin" || member.role === "user") &&
+    member.login_allowed &&
+    member.must_change_password &&
+    member.invitation !== null &&
+    BULK_SENDABLE.has(member.invitation.status)
+  );
+}
+
+function bulkBlockReason(member: MemberItem) {
+  if (member.role === "owner") return "보호된 계정";
+  if (!member.role) return "미등록 계정";
+  if (!member.login_allowed) return "로그인 차단 계정";
+  if (!member.must_change_password) return "비밀번호 설정 완료";
+  if (!member.invitation) return "초대 상태 확인 불가";
+  return "이미 발송됨";
+}
 
 type MemberRequest =
   | MemberCreate
@@ -129,10 +158,43 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
   // 닫히는 동안에도 내용이 보이도록 action 은 남겨 두고 열림 여부만 바꿉니다.
   const [action, setAction] = useState<MemberAction | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const [notSentOnly, setNotSentOnly] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   function openAction(next: MemberAction) {
     setAction(next);
     setDialogOpen(true);
+  }
+
+  const visibleMembers = (members ?? []).filter(
+    (member) =>
+      (roleFilter === "all" || member.role === roleFilter) &&
+      (!notSentOnly || member.invitation?.status === "not_sent"),
+  );
+  const selectableVisible = visibleMembers.filter(bulkSelectable);
+  // 목록을 새로 불러와 상태가 바뀐 회원(예: 발송됨)과 화면에서 걸러진 회원은 자동으로 대상에서 빠집니다.
+  const bulkTargets = selectableVisible.filter((member) => selected.has(member.user_id));
+  const allSelected = selectableVisible.length > 0 && bulkTargets.length === selectableVisible.length;
+  const someSelected = bulkTargets.length > 0 && !allSelected;
+
+  function toggleMember(userId: string, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(userId);
+      else next.delete(userId);
+      return next;
+    });
+  }
+
+  function selectAllVisible(checked: boolean) {
+    setSelected(checked ? new Set(selectableVisible.map((member) => member.user_id)) : new Set());
+  }
+
+  function changeFilter(update: () => void) {
+    update();
+    setSelected(new Set());
   }
 
   const handleError = useCallback(
@@ -186,43 +248,130 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
         </p>
       )}
 
-      <div className="mt-4 overflow-x-auto border border-foreground/70">
-        <table className="w-full min-w-[820px] text-sm">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">권한</span>
+          <select
+            aria-label="권한 필터"
+            value={roleFilter}
+            onChange={(event) => {
+              const value = event.target.value;
+              changeFilter(() => setRoleFilter(value === "admin" || value === "user" ? value : "all"));
+            }}
+            className={controlClass}
+          >
+            <option value="all">전체</option>
+            <option value="admin">ADMIN</option>
+            <option value="user">USER</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4 accent-foreground"
+            checked={notSentOnly}
+            onChange={(event) => {
+              const checked = event.target.checked;
+              changeFilter(() => setNotSentOnly(checked));
+            }}
+          />
+          미발송 회원만
+        </label>
+        <span className="text-muted-foreground" aria-live="polite">
+          선택 {bulkTargets.length}명 / 선택 가능 {selectableVisible.length}명
+        </span>
+        <span className="flex gap-2 sm:ml-auto">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={bulkTargets.length === 0}
+            onClick={() => setSelected(new Set())}
+          >
+            선택 해제
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={bulkTargets.length === 0}
+            onClick={() => openAction({ kind: "bulk_invitation", members: bulkTargets })}
+          >
+            선택 회원 초대 메일 발송 ({bulkTargets.length}명)
+          </Button>
+        </span>
+      </div>
+
+      <div className="mt-3 overflow-x-auto border border-foreground/70">
+        <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
             <tr>
+              <th scope="col" className="w-10 px-4 py-2.5">
+                <input
+                  type="checkbox"
+                  aria-label="선택 가능한 회원 전체 선택"
+                  className="size-4 accent-foreground align-middle"
+                  checked={allSelected}
+                  ref={(element) => {
+                    if (element) element.indeterminate = someSelected;
+                  }}
+                  disabled={selectableVisible.length === 0}
+                  onChange={(event) => selectAllVisible(event.target.checked)}
+                />
+              </th>
               {["표시 이름", "본명", "이메일", "권한", "상태", "초대 메일", "관리"].map((label) => (
-                <th key={label} scope="col" className="px-4 py-2.5 font-medium">
+                <th key={label} scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">
                   {label}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y">
-            {members?.map((member) => (
-              <tr key={member.user_id}>
+            {visibleMembers.map((member) => (
+              <tr key={member.user_id} data-testid="member-row" data-user-id={member.user_id}>
+                <td className="px-4 py-2.5">
+                  {bulkSelectable(member) ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`${member.real_name ?? member.display_name} 선택`}
+                      className="size-4 accent-foreground align-middle"
+                      checked={selected.has(member.user_id)}
+                      onChange={(event) => toggleMember(member.user_id, event.target.checked)}
+                    />
+                  ) : (
+                    <input
+                      type="checkbox"
+                      aria-label={`${member.real_name ?? member.display_name} 선택 불가: ${bulkBlockReason(member)}`}
+                      title={bulkBlockReason(member)}
+                      className="size-4 align-middle opacity-40"
+                      checked={false}
+                      disabled
+                      readOnly
+                    />
+                  )}
+                </td>
                 <td className="px-4 py-2.5">
                   <span className="flex items-center gap-2">
                     {member.character_key && <CharacterSprite character={member.character_key} className="size-7" />}
                     {member.display_name}
                   </span>
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="px-4 py-2.5 whitespace-nowrap">
                   {member.real_name ?? "-"}
                   {member.team_name && <span className="ml-1 text-xs text-muted-foreground">({member.team_name})</span>}
                 </td>
                 <td className="px-4 py-2.5">{member.email}</td>
                 <td className="px-4 py-2.5">{member.role ? ROLE_LABELS[member.role] : "-"}</td>
-                <td className="px-4 py-2.5">{memberStatus(member)}</td>
-                <td className="px-4 py-2.5">{invitationText(member)}</td>
+                <td className="px-4 py-2.5 whitespace-nowrap">{memberStatus(member)}</td>
+                <td className="px-4 py-2.5 whitespace-nowrap">{invitationText(member)}</td>
                 <td className="px-4 py-2.5">
                   <MemberActions member={member} onSelect={openAction} />
                 </td>
               </tr>
             ))}
-            {!members?.length && (
+            {!visibleMembers.length && (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
-                  {members ? "회원이 없습니다." : error ? "-" : "불러오는 중…"}
+                <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
+                  {members?.length ? "조건에 맞는 회원이 없습니다." : members ? "회원이 없습니다." : error ? "-" : "불러오는 중…"}
                 </td>
               </tr>
             )}
@@ -230,9 +379,31 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
         </table>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className={action?.kind === "invitation" ? "sm:max-w-3xl" : undefined}>
-          {action?.kind === "invitation" ? (
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          // 일괄 발송 중에는 닫지 않습니다(결과를 끝까지 보여 줍니다).
+          if (!open && bulkBusy) return;
+          setDialogOpen(open);
+        }}
+      >
+        <DialogContent
+          className={action?.kind === "invitation" || action?.kind === "bulk_invitation" ? "sm:max-w-3xl" : undefined}
+          showCloseButton={!bulkBusy}
+        >
+          {action?.kind === "bulk_invitation" ? (
+            <MemberBulkInvitationDialog
+              key={action.members.map((member) => member.user_id).join(",")}
+              members={action.members}
+              onError={handleError}
+              onBusyChange={setBulkBusy}
+              onFinished={() => {
+                setSelected(new Set());
+                void loadMembers();
+              }}
+              onClose={() => setDialogOpen(false)}
+            />
+          ) : action?.kind === "invitation" ? (
             <MemberInvitationDialog
               key={action.member.user_id}
               member={action.member}
