@@ -3,15 +3,15 @@ from typing import Literal
 
 from fastapi import APIRouter
 
-from contact.controller.contact_controller import router as contact_router
-from contact.controller.mailbox_controller import router as mailbox_router
-from persona.controller.saju_admin_controller import router as saju_admin_router
-from persona.controller.saju_controller import router as saju_router
-from spokes.admin.controller.admin_controller import router as admin_router
+from contact.adapter.inbound.api.v1.router.contact_router import router as contact_router
+from contact.adapter.inbound.api.v1.router.mailbox_router import router as mailbox_router
+from backend.spokes.guest.persona.controller.saju_admin_controller import router as saju_admin_router
+from backend.spokes.guest.persona.controller.saju_controller import router as saju_router
+from backend.spokes.admin.mail.adapter.inbound.api.v1.router.admin_router import router as admin_router
 from spokes.chat.controller.chat_controller import router as chat_router
 from spokes.launcher.feature.controller.feature_controller import router as feature_router
-from spokes.seoul.controller.cctv_controller import router as cctv_router
-from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router
+from backend.spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 # 접근 등급: Facade 가 등급마다 보안 의존성을 정해 Hub 에 넘깁니다(facade/gateway/facade_gateway.py).
 # - public: 허용된 프론트엔드 Origin 이면 누구나 / member: 로그인 회원

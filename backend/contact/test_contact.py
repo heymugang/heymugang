@@ -7,10 +7,12 @@ import resend
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.contact.controller.contact_controller import router as contact_router
-from backend.contact.controller.mailbox_controller import router as mailbox_router
-from backend.contact.service import contact_service, mailbox_service
-from backend.contact.service.contact_store_service import ATTACHMENTS_TABLE, DuplicateContactError
+from backend.contact.adapter.inbound.api.v1.router.contact_router import router as contact_router
+from backend.contact.adapter.inbound.api.v1.router.mailbox_router import router as mailbox_router
+from backend.contact.adapter.inbound.api.v1.router import contact_router as contact_api, mailbox_router as mailbox_api
+from backend.contact.use_cases.interactors import contact_interactor, mailbox_interactor
+from backend.contact.domain.constants.contact_constants import ATTACHMENTS_TABLE
+from backend.contact.use_cases.ports.output.contact_repository_port import DuplicateContactError
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 PDF = b"%PDF-1.4 test"
@@ -93,15 +95,15 @@ class FakeStore:
 def client(monkeypatch: pytest.MonkeyPatch):
     FakeStore.messages, FakeStore.attachments, FakeStore.objects = {}, {}, {}
     FakeStore.configured, FakeStore.fail_insert = True, False
-    for history in (contact_service._ip_history, contact_service._email_history, contact_service._message_history):
+    for history in (contact_interactor._ip_history, contact_interactor._email_history, contact_interactor._message_history):
         history.clear()
-    monkeypatch.setattr(contact_service, "ContactStoreService", FakeStore)
-    monkeypatch.setattr(mailbox_service, "ContactStoreService", FakeStore)
+    monkeypatch.setattr(contact_api, "SupabaseContactRepository", FakeStore)
+    monkeypatch.setattr(mailbox_api, "SupabaseContactRepository", FakeStore)
     monkeypatch.setenv("RESEND_API_KEY", "test-key")
     SENT.clear()
     monkeypatch.setattr(resend.Emails, "send", lambda params: SENT.append(params) or {"id": "email-1"})
 
-    # 관리자 인증(require_admin)은 Hub 등록 시 Facade 가 거는 의존성이라 여기서는 라우터만 붙여 Service 동작을 확인합니다.
+    # 관리자 인증(require_admin)은 Hub 등록 시 Facade 가 거는 의존성이라 여기서는 라우터만 붙여 Interactor 동작을 확인합니다.
     app = FastAPI()
     app.include_router(contact_router)
     app.include_router(mailbox_router)
@@ -133,7 +135,7 @@ def test_send_saves_message_with_attachments_and_marks_sent(client: TestClient):
 
 def test_duplicate_in_db_is_rejected_without_second_send(client: TestClient):
     assert post_contact(client).status_code == 200
-    contact_service._message_history.clear()  # 다른 서버 인스턴스에서 온 요청처럼 메모리 기록을 비웁니다.
+    contact_interactor._message_history.clear()  # 다른 서버 인스턴스에서 온 요청처럼 메모리 기록을 비웁니다.
     response = post_contact(client, ip="2.2.2.2")
     assert response.status_code == 429
     assert len(SENT) == 1
@@ -218,6 +220,6 @@ def test_mailbox_list_search_read_and_attachment_download(client: TestClient):
 
 
 def test_search_pattern_strips_filter_syntax():
-    pattern = mailbox_service.MailboxService._search_pattern("a,b(c)*\"d\" e")
+    pattern = mailbox_interactor.MailboxInteractor._search_pattern("a,b(c)*\"d\" e")
     assert pattern == "*a*b*c*d*e*"
-    assert mailbox_service.MailboxService._search_pattern("  ,,() ") is None
+    assert mailbox_interactor.MailboxInteractor._search_pattern("  ,,() ") is None

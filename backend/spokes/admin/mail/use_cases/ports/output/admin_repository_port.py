@@ -1,0 +1,13 @@
+from typing import Any, Protocol
+
+
+class AdminRepositoryPort(Protocol):
+    """Output port: 관리자 통계·활동 이력 조회에 필요한 데이터 접근. 구현은 adapter/outbound/repository/admin_repository.py 입니다."""
+
+    async def find_daily_visit_count(self, visit_date: str) -> int: ...
+
+    async def count_members(self) -> int: ...
+
+    async def find_daily_summary(self, visit_date: str) -> dict[str, Any]: ...
+
+    async def find_activity_page(self, params: dict[str, Any]) -> list[dict[str, Any]]: ...

@@ -1,4 +1,4 @@
-// 관리자 통계·접속 및 활동 이력 API 계약: backend/spokes/admin/model/admin_model.py 의 Pydantic 모델과 필드명이 같아야 합니다.
+// 관리자 통계·접속 및 활동 이력 API 계약: backend/spokes/admin/mail/use_cases/dtos/admin_model.py 의 Pydantic 모델과 필드명이 같아야 합니다.
 // 사용자 식별 번호는 백엔드가 가명 처리한 값(actor_key)만 받습니다.
 export type ActorType = "visitor" | "guest" | "member";
 export type ServiceName = "home" | "titanic" | "saju" | "cctv" | "chat" | "feature" | "auth" | "admin" | "other";

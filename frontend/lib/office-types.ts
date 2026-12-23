@@ -25,7 +25,7 @@ export type OfficeAgent = {
   is_mock: boolean;
 };
 
-// /admin/mailbox API 계약: backend/contact/model/contact_model.py 의 Pydantic 모델과 필드명이 같아야 합니다.
+// /admin/mailbox API 계약: backend/contact/use_cases/dtos/contact_dto.py 의 Pydantic 모델과 필드명이 같아야 합니다.
 export type DeliveryStatus = "pending" | "sent" | "failed";
 
 export type MailboxListItem = {

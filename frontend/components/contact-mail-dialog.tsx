@@ -32,7 +32,7 @@ const PIXEL_SHADOW = "shadow-[4px_4px_0_0_oklch(0.7_0.15_295/0.7)]";
 const PIXEL_BUTTON = `${PIXEL_BOX} shadow-[3px_3px_0_0_oklch(0.7_0.15_295/0.7)] transition-transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none`;
 const PIXEL_FIELD = `${PIXEL_BOX} bg-background focus-visible:border-violet-500 focus-visible:ring-violet-500/30 dark:bg-input/30`;
 
-// POST /contact 계약: backend/contact/model/contact_model.py 와 필드명이 같아야 합니다.
+// POST /contact 계약: backend/contact/use_cases/dtos/contact_dto.py 와 필드명이 같아야 합니다.
 type ContactAttachment = {
   file_name: string;
   content_base64: string;
