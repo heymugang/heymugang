@@ -208,9 +208,11 @@ class ContactService:
 
     @staticmethod
     def _client_ip(headers: Mapping[str, str], client_host: str) -> str:
-        # 배포 환경(Vercel 등 프록시 뒤)에서는 X-Forwarded-For 의 첫 주소가 실제 클라이언트입니다.
-        forwarded = headers.get("x-forwarded-for", "")
-        return forwarded.split(",")[0].strip() or headers.get("x-real-ip", "").strip() or client_host or "unknown"
+        # Vercel 은 X-Forwarded-For 를 실제 접속 IP 로 덮어씁니다. 그 밖의 환경에서는 꾸며 보낼 수 있어 믿지 않습니다.
+        forwarded = ""
+        if os.getenv("VERCEL"):
+            forwarded = headers.get("x-forwarded-for", "").split(",")[0].strip() or headers.get("x-real-ip", "").strip()
+        return forwarded or client_host or "unknown"
 
     @staticmethod
     def _check_rate_limit(ip: str, email: str, message: str) -> str:

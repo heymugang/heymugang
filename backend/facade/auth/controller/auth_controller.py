@@ -1,12 +1,19 @@
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
 from ...config.facade_config import ACCESS_COOKIE
-from ...security.security_guard import require_frontend
-from ..model.auth_model import Credentials, GuestSessionResult
+from ...security.security_guard import authenticated_member, require_frontend
+from ..model.auth_model import (
+    Credentials,
+    GuestSessionResult,
+    MemberIdentity,
+    PasswordChange,
+    SessionResult,
+    SignupResult,
+)
 from ..service.auth_service import GUEST_COOKIE, GUEST_SESSION_SECONDS, AuthService
 
 # Facade 인증 API. Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답(쿠키 포함) 반환만 합니다.
-# 경로·의존성·응답은 backend/main.py 에 있던 것과 같습니다.
+# 경로·의존성은 backend/main.py 에 있던 것과 같습니다.
 
 # 게스트로 시작하기: FacadeGateway 가 require_frontend 를 붙여 등록합니다.
 router = APIRouter(prefix="/auth", tags=["auth"], include_in_schema=False)
@@ -14,18 +21,28 @@ router = APIRouter(prefix="/auth", tags=["auth"], include_in_schema=False)
 session_router = APIRouter(include_in_schema=False)
 
 
-def set_session_cookie(response: Response, session: dict):
+def is_https(request: Request) -> bool:
+    # HTTPS(운영)에서는 인증 쿠키에 Secure 를 붙여 HTTP 로는 전송되지 않게 합니다. 로컬 HTTP 개발은 그대로 동작합니다.
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+def set_session_cookie(request: Request, response: Response, session: dict):
     response.set_cookie(
-        ACCESS_COOKIE, session["access_token"], httponly=True, samesite="lax",
+        ACCESS_COOKIE, session["access_token"], httponly=True, samesite="lax", secure=is_https(request),
         max_age=session.get("expires_in", 3600),
     )
+
+
+def clear_cookie(request: Request, response: Response, name: str):
+    response.delete_cookie(name, httponly=True, samesite="lax", secure=is_https(request))
 
 
 @router.post("/guest")
 async def start_guest(request: Request, response: Response) -> GuestSessionResult:
     guest_token = await AuthService().start_guest(request.cookies.get(ACCESS_COOKIE))
     response.set_cookie(
-        GUEST_COOKIE, guest_token, httponly=True, samesite="lax", max_age=GUEST_SESSION_SECONDS
+        GUEST_COOKIE, guest_token, httponly=True, samesite="lax", secure=is_https(request),
+        max_age=GUEST_SESSION_SECONDS,
     )
     # 활동 기록 미들웨어가 이 요청을 게스트 시작으로 기록할 수 있게 넘깁니다(응답에는 포함하지 않음).
     request.state.activity_guest_token = guest_token
@@ -33,37 +50,45 @@ async def start_guest(request: Request, response: Response) -> GuestSessionResul
 
 
 @session_router.post("/login", dependencies=[Depends(require_frontend)])
-async def login(data: Credentials, request: Request, response: Response):
-    session = await AuthService().login(data)
-    set_session_cookie(response, session)
+async def login(data: Credentials, request: Request, response: Response) -> SessionResult:
+    service = AuthService()
+    client_ip = service.client_ip(request.headers, request.client.host if request.client else "")
+    session, member = await service.login(data, client_ip)
+    set_session_cookie(request, response, session)
     # 게스트로 쓰다가 로그인하면 게스트 세션을 끝냅니다(방문자 식별자는 유지되어 방문자 수는 한 번만 집계).
-    response.delete_cookie(GUEST_COOKIE, httponly=True, samesite="lax")
-    user = session["user"]
-    request.state.activity_member_id = user.get("id")
-    return AuthService.member_result(user, user["email"])
+    clear_cookie(request, response, GUEST_COOKIE)
+    request.state.activity_member_id = member.user_id
+    return SessionResult(**AuthService.member_result(member))
+
+
+@session_router.post("/auth/password", dependencies=[Depends(require_frontend)])
+async def change_password(
+    data: PasswordChange,
+    request: Request,
+    response: Response,
+    member: MemberIdentity = Depends(authenticated_member),
+) -> SessionResult:
+    service = AuthService()
+    client_ip = service.client_ip(request.headers, request.client.host if request.client else "")
+    session, updated = await service.change_password(member, data, client_ip)
+    set_session_cookie(request, response, session)
+    return SessionResult(**AuthService.member_result(updated))
 
 
 @session_router.post("/signup", dependencies=[Depends(require_frontend)])
-async def signup(data: Credentials, request: Request, response: Response):
-    payload = await AuthService().signup(data)
-    if payload.get("access_token"):
-        set_session_cookie(response, payload)
-        response.delete_cookie(GUEST_COOKIE, httponly=True, samesite="lax")
-        user = payload.get("user") or {}
-        request.state.activity_member_id = user.get("id")
-        result = AuthService.member_result(user, user.get("email", data.email))
-        return {"email": result["email"], "confirmed": True, "is_admin": result["is_admin"], "role": result["role"]}
-    return {"email": data.email, "confirmed": False, "is_admin": False}
+async def signup(data: Credentials) -> SignupResult:
+    await AuthService().signup(data)
+    return SignupResult(email=data.email, confirmed=False, is_admin=False)
 
 
 @session_router.get("/me")
-async def me(request: Request, naebiseo_access: str | None = Cookie(default=None)):
-    return await AuthService().read_me(naebiseo_access, request.cookies.get(GUEST_COOKIE))
+async def me(request: Request, naebiseo_access: str | None = Cookie(default=None)) -> SessionResult:
+    return SessionResult(**await AuthService().read_me(naebiseo_access, request.cookies.get(GUEST_COOKIE)))
 
 
 @session_router.post("/logout", dependencies=[Depends(require_frontend)])
-async def logout(response: Response, naebiseo_access: str | None = Cookie(default=None)):
+async def logout(request: Request, response: Response, naebiseo_access: str | None = Cookie(default=None)):
     await AuthService().logout(naebiseo_access)
-    response.delete_cookie(ACCESS_COOKIE, httponly=True, samesite="lax")
-    response.delete_cookie(GUEST_COOKIE, httponly=True, samesite="lax")
+    clear_cookie(request, response, ACCESS_COOKIE)
+    clear_cookie(request, response, GUEST_COOKIE)
     return {"ok": True}

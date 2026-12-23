@@ -61,7 +61,8 @@ class ChatService:
         pass
 
     def answer(self, question: str) -> ChatAnswer:
-        question = question.strip()
+        # 연속 공백을 한 칸으로 줄여 정규식이 공백을 여러 방식으로 나눠 맞춰 보느라 느려지지 않게 합니다.
+        question = " ".join(question.split())
 
         match = CAPITAL_QUESTION.fullmatch(question)
         if match:

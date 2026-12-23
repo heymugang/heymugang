@@ -1,5 +1,6 @@
-import { AGENT_SPRITES, SPRITE_SIZE, spriteRuns } from "@/lib/office-sprites";
+import { AGENT_SPRITES, CHARACTER_SPRITES, SPRITE_SIZE, spriteRuns, type Sprite } from "@/lib/office-sprites";
 import type { AgentId } from "@/lib/office-types";
+import type { CharacterKey } from "@/store/auth-store";
 
 type PixelSpriteProps = {
   agent: AgentId;
@@ -25,9 +26,27 @@ export function PixelSprite({ agent, className, title }: PixelSpriteProps) {
 
 /** 다른 SVG(오피스 장면) 안에 끼워 넣는 픽셀 캐릭터. 좌표는 스프라이트 기준 0~16 입니다. */
 export function SpritePixels({ agent }: { agent: AgentId }) {
+  return <Pixels sprite={AGENT_SPRITES[agent]} />;
+}
+
+/** 회원 캐릭터(표시 이름 옆 장식용). */
+export function CharacterSprite({ character, className }: { character: CharacterKey; className?: string }) {
+  return (
+    <svg
+      viewBox={`0 0 ${SPRITE_SIZE} ${SPRITE_SIZE}`}
+      shapeRendering="crispEdges"
+      className={className}
+      aria-hidden="true"
+    >
+      <Pixels sprite={CHARACTER_SPRITES[character]} />
+    </svg>
+  );
+}
+
+function Pixels({ sprite }: { sprite: Sprite }) {
   return (
     <>
-      {spriteRuns(AGENT_SPRITES[agent]).map((run) => (
+      {spriteRuns(sprite).map((run) => (
         <rect
           key={`${run.x}-${run.y}`}
           x={run.x}

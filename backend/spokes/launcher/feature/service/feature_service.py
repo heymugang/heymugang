@@ -1,20 +1,28 @@
 import base64
 import binascii
+import csv
 import io
 import json
 import logging
 import os
 import re
 import uuid
+import zipfile
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
+import openpyxl
 import pandas as pd
 from fastapi import HTTPException
 
 from ..model.feature_model import (
+    MAX_TABLE_COLUMNS,
+    MAX_TABLE_ROWS,
+    MAX_UNZIPPED_BYTES,
     MAX_UPLOAD_BYTES,
+    MAX_XLSX_CELLS,
     PREVIEW_ROW_LIMIT,
     FeaturePreview,
     FeatureUploadRequest,
@@ -49,14 +57,45 @@ class FeatureService:
         return name
 
     @staticmethod
+    def _check_table_size(row_widths: Iterable[int], max_cells: int | None = None) -> None:
+        """행을 하나씩 세다가 상한을 넘으면 바로 멈춥니다(표 전체를 메모리에 올리기 전에 검사)."""
+        widest = 0
+        for row_count, width in enumerate(row_widths, start=1):
+            widest = max(widest, width)
+            if row_count > MAX_TABLE_ROWS or widest > MAX_TABLE_COLUMNS:
+                raise HTTPException(
+                    413, f"표가 너무 큽니다. {MAX_TABLE_ROWS:,}행, {MAX_TABLE_COLUMNS}열 이하만 업로드할 수 있습니다."
+                )
+            if max_cells and row_count * widest > max_cells:
+                raise HTTPException(413, f"표가 너무 큽니다. {max_cells:,}칸 이하로 줄이거나 CSV 로 업로드해 주세요.")
+
+    @staticmethod
+    def _xlsx_row_widths(content: bytes) -> Iterator[int]:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            if sum(item.file_size for item in archive.infolist()) > MAX_UNZIPPED_BYTES:
+                raise HTTPException(413, "압축을 풀면 너무 큰 파일입니다. 내용을 줄여 다시 업로드해 주세요.")
+        workbook = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        try:
+            sheet = workbook.worksheets[0]
+            # 파일이 적어 둔 표 크기는 믿지 않고 실제 칸을 셉니다.
+            sheet.reset_dimensions()
+            for row in sheet.iter_rows(values_only=True):
+                yield len(row)
+        finally:
+            workbook.close()
+
+    @staticmethod
     def _read_table(file_name: str, content: bytes) -> pd.DataFrame:
         """CSV 는 인코딩을 차례로 시도하고, XLSX 는 첫 번째 시트를 읽습니다. 값은 모두 문자열로 둡니다."""
         try:
             if Path(file_name).suffix.lower() == ".xlsx":
+                FeatureService._check_table_size(FeatureService._xlsx_row_widths(content), MAX_XLSX_CELLS)
                 table = pd.read_excel(io.BytesIO(content), sheet_name=0, dtype=str, engine="openpyxl")
             else:
                 for encoding in CSV_ENCODINGS:
                     try:
+                        text = io.StringIO(content.decode(encoding), newline="")
+                        FeatureService._check_table_size(len(row) for row in csv.reader(text))
                         table = pd.read_csv(io.BytesIO(content), dtype=str, encoding=encoding)
                         break
                     except UnicodeDecodeError:

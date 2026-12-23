@@ -6,18 +6,18 @@ import { SajuAdminDashboard } from "@/components/saju-admin-dashboard";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth-store";
 
-// 만수도령 사주 요청 관리. 화면 접근은 /admin 과 같은 기준으로 막고, 실제 권한 검증은 FastAPI require_admin 이 합니다.
+// 만수도령 사주 요청 관리. 최고관리자(OWNER) 전용이며, 실제 권한 검증은 FastAPI require_owner 가 합니다.
 export default function SajuAdminPage() {
   const user = useAuthStore((state) => state.user);
 
   if (!user) return <LoginPanel />;
 
-  if (!user.isAdmin) {
+  if (user.role !== "owner") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center bg-background p-6 text-center">
         <h1 className="text-xl font-semibold">접근 권한이 없습니다</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          관리자 계정으로 로그인해야 사주 요청 관리 페이지에 접근할 수 있습니다.
+          최고관리자 계정으로 로그인해야 사주 요청 관리 페이지에 접근할 수 있습니다.
         </p>
         <div className="mt-5 flex gap-3">
           <Button asChild variant="outline">

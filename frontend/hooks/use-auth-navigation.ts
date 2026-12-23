@@ -2,22 +2,30 @@
 
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/auth-store";
+import { homePath } from "@/lib/home-path";
+import { useAuthStore, type AuthUser } from "@/store/auth-store";
 
 export function useAuthNavigation() {
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
 
   const loginSuccess = useCallback(
-    (email: string, isAdmin = false) => {
-      setUser({ email, isAdmin, role: isAdmin ? "admin" : "member" });
-      router.replace(isAdmin ? "/admin" : "/chat");
+    (user: AuthUser) => {
+      setUser(user);
+      router.replace(homePath(user.role));
     },
     [router, setUser]
   );
 
   const guestStart = useCallback(() => {
-    setUser({ email: null, isAdmin: false, role: "guest" });
+    setUser({
+      email: null,
+      display_name: "게스트",
+      role: "guest",
+      is_admin: false,
+      character_key: null,
+      must_change_password: false,
+    });
     router.replace("/");
   }, [router, setUser]);
 

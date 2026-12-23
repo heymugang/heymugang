@@ -134,7 +134,7 @@ export function SajuAdminDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-foreground/70 px-6 py-4">
         <h1 className="text-2xl font-semibold tracking-tight">heymugang ADMIN</h1>
         <Button asChild variant="outline" className="border-foreground/70 shadow-none">
-          <Link href="/admin">
+          <Link href="/admin/owner">
             <ArrowLeft aria-hidden="true" />
             관리자 대시보드
           </Link>
