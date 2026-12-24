@@ -6,7 +6,7 @@ import { Info, Mail } from "lucide-react";
 import { OfficeAgentCard, StatusBadge } from "@/components/office-agent-card";
 import { OfficeAgentDialog } from "@/components/office-agent-dialog";
 import { OfficeMailbox } from "@/components/office-mailbox";
-import { OfficeScene } from "@/components/office-scene";
+import { OwnerOfficeScene } from "@/components/owner-office-scene";
 import { api, ApiError } from "@/lib/api";
 import { CEO_MANSU, OFFICE_AGENTS, STATUS_LABELS } from "@/lib/office-agents";
 import type { AgentStatus, MailboxUnreadCount, OfficeAgent } from "@/lib/office-types";
@@ -106,8 +106,13 @@ export function HeymugangOffice({ onUnreadCountChange, onUnauthorized }: Heymuga
         )}
       </div>
 
-      <div className="relative aspect-[16/10] overflow-hidden rounded-xl border-2 border-violet-500/40 bg-[#1d1830] shadow-[4px_4px_0_0_oklch(0.7_0.15_295/0.5)] sm:aspect-[2/1] lg:aspect-[3/1]">
-        <OfficeScene onSajuClick={() => router.push(SAJU_ADMIN_PATH)} />
+      <div className="relative aspect-[1671/941] overflow-hidden rounded-xl border-2 border-violet-500/40 bg-[#1d1830] shadow-[4px_4px_0_0_oklch(0.7_0.15_295/0.5)]">
+        <OwnerOfficeScene
+          unreadCount={unread}
+          onMailboxClick={() => setMailboxOpen(true)}
+          onSajuClick={() => router.push(SAJU_ADMIN_PATH)}
+          onAgentClick={setSelectedAgent}
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">

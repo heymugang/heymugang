@@ -90,7 +90,7 @@ export function OwnerDashboard({ user }: { user: AuthUser }) {
           ) : (
             <>
               {activeTab === "dashboard" && (
-                <div>
+                <div className="mx-auto w-full max-w-6xl">
                   <h2 className="text-2xl font-semibold tracking-tight">
                     대시보드
                   </h2>
@@ -111,7 +111,9 @@ export function OwnerDashboard({ user }: { user: AuthUser }) {
                     />
                   </div>
 
-                  <AdminStatsPanel stats={stats} loading={loading} />
+                  <div className="*:max-w-none">
+                    <AdminStatsPanel stats={stats} loading={loading} />
+                  </div>
                 </div>
               )}
 
