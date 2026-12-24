@@ -122,7 +122,7 @@ export function OwnerDashboard({ user }: { user: AuthUser }) {
               {activeTab === "members" && <MemberManagement onUnauthorized={onUnauthorized} />}
 
               {activeTab === "settings" && (
-                <div className="max-w-3xl">
+                <div className="mx-auto w-full max-w-6xl">
                   <h2 className="text-2xl font-semibold tracking-tight">
                     서비스 설정
                   </h2>
