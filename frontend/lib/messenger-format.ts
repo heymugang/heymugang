@@ -25,3 +25,32 @@ export function formatListTime(iso: string): string {
 export function formatBadge(count: number): string {
   return count > 99 ? "99+" : String(count);
 }
+
+export function formatBytes(size: number): string {
+  if (size < 1024) return `${size}B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)}KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+/** 검색어·멘션 강조용으로 글을 나눕니다(대소문자 무시). */
+export function splitByTokens(text: string, tokens: string[]): { text: string; match: boolean }[] {
+  const wanted = [...new Set(tokens.filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!wanted.length) return [{ text, match: false }];
+  const lower = text.toLowerCase();
+  const parts: { text: string; match: boolean }[] = [];
+  let start = 0;
+  let index = 0;
+  while (index < text.length) {
+    const hit = wanted.find((token) => lower.startsWith(token.toLowerCase(), index));
+    if (hit) {
+      if (index > start) parts.push({ text: text.slice(start, index), match: false });
+      parts.push({ text: text.slice(index, index + hit.length), match: true });
+      index += hit.length;
+      start = index;
+    } else {
+      index += 1;
+    }
+  }
+  if (start < text.length) parts.push({ text: text.slice(start), match: false });
+  return parts;
+}

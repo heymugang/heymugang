@@ -1,8 +1,11 @@
 import { create } from "zustand";
+import { clearFileCache, releaseUrl } from "@/lib/messenger-files";
 import type {
+  AttachmentKind,
   MessengerBootstrap,
   MessengerMember,
   MessengerMessage,
+  MessengerPin,
   MessengerPolling,
   MessengerReadState,
   MessengerReply,
@@ -16,6 +19,15 @@ import type {
 
 export type RoomMessages = { items: MessengerMessage[]; hasMore: boolean; loaded: boolean; loading: boolean };
 
+/** 보낼 첨부파일(메모리에만 둠). preview_url 은 이미지 미리보기용 Blob URL */
+export type DraftAttachment = {
+  file_name: string;
+  size_bytes: number;
+  kind: AttachmentKind;
+  content_base64: string;
+  preview_url: string | null;
+};
+
 /** 보내는 중(또는 실패한) 메시지. 성공하면 같은 client_message_id 의 실제 메시지로 바뀝니다. */
 export type PendingMessage = {
   client_message_id: string;
@@ -23,11 +35,19 @@ export type PendingMessage = {
   body: string;
   reply_to: MessengerReply | null;
   reply_to_id: number | null;
+  mention_keys: string[];
+  attachment: DraftAttachment | null;
   created_at: string;
   failed: boolean;
 };
 
+/** 검색 결과·공지에서 고른 메시지로 이동(token 이 바뀌면 다시 이동) */
+export type JumpTarget = { roomId: string; messageId: number; token: number };
+
 export type MessengerView = "list" | "room";
+
+/** PC 메신저 창의 위치·크기(px). 메모리에만 두고 다시 열 때 그대로 씁니다 */
+export type MessengerFrame = { left: number; top: number; width: number; height: number };
 
 type MessengerData = {
   status: "idle" | "loading" | "ready" | "error";
@@ -44,7 +64,8 @@ type MessengerData = {
   polling: MessengerPolling;
   // 화면
   open: boolean;
-  fullscreen: boolean;
+  maximized: boolean;
+  frame: MessengerFrame | null;
   view: MessengerView;
   activeRoomId: string | null;
   drafts: Record<string, string>;
@@ -52,6 +73,9 @@ type MessengerData = {
   scroll: Record<string, number>;
   replyTo: Record<string, MessengerMessage | null>;
   editing: Record<string, MessengerMessage | null>;
+  attachments: Record<string, DraftAttachment | null>;
+  jumpTo: JumpTarget | null;
+  searchOpen: boolean;
   notice: string | null;
 };
 
@@ -71,13 +95,19 @@ type MessengerActions = {
   retryPending: (roomId: string, clientMessageId: string) => void;
   dropPending: (roomId: string, clientMessageId: string) => void;
   setOpen: (open: boolean) => void;
-  setFullscreen: (fullscreen: boolean) => void;
+  setMaximized: (maximized: boolean) => void;
+  setFrame: (frame: MessengerFrame) => void;
   showRoom: (roomId: string) => void;
   showList: () => void;
   setDraft: (roomId: string, text: string) => void;
   setScroll: (roomId: string, fromBottom: number) => void;
   setReplyTo: (roomId: string, message: MessengerMessage | null) => void;
   setEditing: (roomId: string, message: MessengerMessage | null) => void;
+  setAttachment: (roomId: string, attachment: DraftAttachment | null) => void;
+  setRoomPins: (roomId: string, pins: MessengerPin[]) => void;
+  jump: (roomId: string, messageId: number) => void;
+  clearJump: (token: number) => void;
+  setSearchOpen: (open: boolean) => void;
   setNotice: (notice: string | null) => void;
   reset: () => void;
 };
@@ -97,13 +127,17 @@ const INITIAL: MessengerData = {
   cursor: 0,
   polling: DEFAULT_POLLING,
   open: false,
-  fullscreen: false,
+  maximized: false,
+  frame: null,
   view: "list",
   activeRoomId: null,
   drafts: {},
   scroll: {},
   replyTo: {},
   editing: {},
+  attachments: {},
+  jumpTo: null,
+  searchOpen: false,
   notice: null,
 };
 
@@ -117,7 +151,18 @@ function merge(items: MessengerMessage[], incoming: MessengerMessage[]): Messeng
 }
 
 function unreadTotal(rooms: Record<string, MessengerRoom>): number {
-  return Object.values(rooms).reduce((sum, room) => sum + (room.muted ? 0 : room.unread_count), 0);
+  // 알림을 끈 방도 나를 부른 @멘션은 셉니다(백엔드 unread_total 과 같은 기준).
+  return Object.values(rooms).reduce((sum, room) => sum + (room.muted ? room.mention_count : room.unread_count), 0);
+}
+
+/** 보내기가 끝났거나 취소된 첨부의 미리보기 URL 해제 */
+function releasePending(items: PendingMessage[] | undefined, keep: (item: PendingMessage) => boolean): PendingMessage[] {
+  const next: PendingMessage[] = [];
+  for (const item of items ?? []) {
+    if (keep(item)) next.push(item);
+    else if (item.attachment?.preview_url) releaseUrl(item.attachment.preview_url);
+  }
+  return next;
 }
 
 function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -182,7 +227,7 @@ export const useMessengerStore = create<MessengerData & MessengerActions>()((set
         messages[roomId] = { ...current, items: merge(current.items, visible) };
         const sent = new Set(incoming.filter((m) => m.mine).map((m) => m.client_message_id));
         if (sent.size && pending[roomId]) {
-          pending = { ...pending, [roomId]: pending[roomId].filter((p) => !sent.has(p.client_message_id)) };
+          pending = { ...pending, [roomId]: releasePending(pending[roomId], (p) => !sent.has(p.client_message_id)) };
         }
       }
       if (data.reads.length) reads = { ...reads };
@@ -238,13 +283,14 @@ export const useMessengerStore = create<MessengerData & MessengerActions>()((set
 
   upsertMessages: (roomId, incoming) =>
     set((state) => {
-      const current = state.messages[roomId] ?? { ...EMPTY_ROOM, loaded: true, hasMore: false };
+      // 아직 불러오지 않은 방이면 '불러오지 않음' 상태를 유지해, 열 때 최신 기록을 받아 합칩니다.
+      const current = state.messages[roomId] ?? EMPTY_ROOM;
       const sent = new Set(incoming.filter((m) => m.mine).map((m) => m.client_message_id));
       return {
         messages: { ...state.messages, [roomId]: { ...current, items: merge(current.items, incoming) } },
         pending: {
           ...state.pending,
-          [roomId]: (state.pending[roomId] ?? []).filter((p) => !sent.has(p.client_message_id)),
+          [roomId]: releasePending(state.pending[roomId], (p) => !sent.has(p.client_message_id)),
         },
       };
     }),
@@ -277,7 +323,7 @@ export const useMessengerStore = create<MessengerData & MessengerActions>()((set
     set((state) => {
       const room = state.rooms[roomId];
       if (!room || !state.me) return {};
-      const rooms = { ...state.rooms, [roomId]: { ...room, unread_count: 0 } };
+      const rooms = { ...state.rooms, [roomId]: { ...room, unread_count: 0, mention_count: 0 } };
       const current = state.reads[roomId] ?? {};
       return {
         rooms,
@@ -315,12 +361,13 @@ export const useMessengerStore = create<MessengerData & MessengerActions>()((set
     set((state) => ({
       pending: {
         ...state.pending,
-        [roomId]: (state.pending[roomId] ?? []).filter((p) => p.client_message_id !== clientMessageId),
+        [roomId]: releasePending(state.pending[roomId], (p) => p.client_message_id !== clientMessageId),
       },
     })),
 
   setOpen: (open) => set({ open }),
-  setFullscreen: (fullscreen) => set({ fullscreen }),
+  setMaximized: (maximized) => set({ maximized }),
+  setFrame: (frame) => set({ frame }),
   showRoom: (roomId) => set({ activeRoomId: roomId, view: "room", open: true }),
   showList: () => set({ view: "list" }),
   setDraft: (roomId, text) => set((state) => ({ drafts: { ...state.drafts, [roomId]: text } })),
@@ -335,6 +382,30 @@ export const useMessengerStore = create<MessengerData & MessengerActions>()((set
       editing: { ...state.editing, [roomId]: message },
       replyTo: message ? { ...state.replyTo, [roomId]: null } : state.replyTo,
     })),
+  setAttachment: (roomId, attachment) =>
+    set((state) => {
+      const previous = state.attachments[roomId];
+      // 바꾸거나 지운 미리보기는 해제(보내는 중인 메시지로 넘어간 것은 그쪽에서 해제)
+      if (previous?.preview_url && previous.preview_url !== attachment?.preview_url) {
+        const inFlight = (state.pending[roomId] ?? []).some((p) => p.attachment?.preview_url === previous.preview_url);
+        if (!inFlight) releaseUrl(previous.preview_url);
+      }
+      return { attachments: { ...state.attachments, [roomId]: attachment } };
+    }),
+  setRoomPins: (roomId, pins) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      return room ? { rooms: { ...state.rooms, [roomId]: { ...room, pins } } } : {};
+    }),
+  jump: (roomId, messageId) =>
+    set((state) => ({ jumpTo: { roomId, messageId, token: (state.jumpTo?.token ?? 0) + 1 }, searchOpen: false })),
+  clearJump: (token) => set((state) => (state.jumpTo?.token === token ? { jumpTo: null } : {})),
+  setSearchOpen: (searchOpen) => set({ searchOpen }),
   setNotice: (notice) => set({ notice }),
-  reset: () => set({ ...INITIAL }),
+  reset: () => {
+    // 로그아웃·권한 해제: 화면 상태와 첨부 미리보기(Blob URL)를 모두 지웁니다.
+    clearFileCache();
+    // 창 위치·크기는 개인 정보가 아닌 화면 배치이므로 유지합니다.
+    set((state) => ({ ...INITIAL, frame: state.frame }));
+  },
 }));

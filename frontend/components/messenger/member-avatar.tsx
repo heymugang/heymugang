@@ -2,7 +2,7 @@ import { Users } from "lucide-react";
 import { CharacterSprite } from "@/components/pixel-sprite";
 import type { CharacterKey } from "@/store/auth-store";
 
-const SIZES = { sm: "size-7", md: "size-9", lg: "size-11" } as const;
+const SIZES = { sm: "size-8", md: "size-10", lg: "size-12" } as const;
 
 /** 팀원 아바타: 기존 동물 캐릭터(새 캐릭터 없음). 캐릭터가 없으면 이름 첫 글자 */
 export function MemberAvatar({
@@ -22,14 +22,14 @@ export function MemberAvatar({
         {character ? (
           <CharacterSprite character={character} className="size-[78%]" />
         ) : (
-          <span aria-hidden="true" className="text-xs font-semibold text-violet-700 dark:text-violet-200">
+          <span aria-hidden="true" className="text-sm font-semibold text-violet-700 dark:text-violet-200">
             {name.slice(0, 1)}
           </span>
         )}
       </span>
       {online !== undefined && (
         <span
-          className={`absolute right-0 bottom-0 size-2.5 rounded-full ring-2 ring-background ${
+          className={`absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-background ${
             online ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-600"
           }`}
         >

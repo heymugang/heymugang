@@ -22,6 +22,15 @@ export type MessengerLastMessage = {
   deleted: boolean;
 };
 
+/** 공지 고정(가장 최근 것이 방 위쪽 공지로 보임) */
+export type MessengerPin = {
+  message_id: number;
+  sender_name: string;
+  preview: string;
+  pinned_by_name: string;
+  pinned_at: string;
+};
+
 export type MessengerRoom = {
   room_id: string;
   kind: RoomKind;
@@ -30,9 +39,12 @@ export type MessengerRoom = {
   pinned: boolean;
   muted: boolean;
   unread_count: number;
+  /** 읽지 않은 메시지 중 나를 @멘션한 수(알림을 끈 방도 배지에 셈) */
+  mention_count: number;
   last_message: MessengerLastMessage | null;
   last_message_at: string;
   joined_at: string;
+  pins: MessengerPin[];
 };
 
 export type MessengerReply = {
@@ -51,6 +63,18 @@ export type MessengerReactionSummary = {
   reacted_by_me: boolean;
 };
 
+export type AttachmentKind = "image" | "file";
+
+export type MessengerAttachment = {
+  attachment_id: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  kind: AttachmentKind;
+};
+
+export type MessengerMention = { member_key: string; display_name: string };
+
 export type MessengerMessage = {
   message_id: number;
   room_id: string;
@@ -65,9 +89,23 @@ export type MessengerMessage = {
   deleted: boolean;
   reply_to: MessengerReply | null;
   reactions: MessengerReactionSummary[];
+  attachment: MessengerAttachment | null;
+  mentions: MessengerMention[];
+  mentions_me: boolean;
+  pinned: boolean;
 };
 
 export type MessengerMessagePage = { messages: MessengerMessage[]; has_more: boolean };
+
+export type MessengerSearchResult = { query: string; messages: MessengerMessage[] };
+
+/** 첨부파일 내용(우편함 첨부와 같은 방식: base64) */
+export type MessengerAttachmentFile = {
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  content_base64: string;
+};
 
 export type MessengerReadState = { room_id: string; member_key: string; last_read_message_id: number };
 
@@ -100,8 +138,16 @@ export type MessengerSync = {
 export type MessengerAck = { ok: boolean };
 
 // 요청
-export type SendMessageRequest = { client_message_id: string; body: string; reply_to_id?: number | null };
-export type EditMessageRequest = { body: string };
+export type AttachmentUpload = { file_name: string; content_base64: string };
+export type SendMessageRequest = {
+  client_message_id: string;
+  body: string;
+  reply_to_id?: number | null;
+  mention_keys?: string[];
+  attachment?: AttachmentUpload | null;
+};
+export type EditMessageRequest = { body: string; mention_keys?: string[] };
+export type PinRequest = { pinned: boolean };
 export type ReactionRequest = { reaction: Reaction };
 export type MarkReadRequest = { message_id: number };
 export type CreateGroupRequest = { name: string; member_keys: string[] };
@@ -122,3 +168,8 @@ export const REACTION_EMOJI: Record<Reaction, string> = {
 export const REACTIONS = Object.keys(REACTION_EMOJI) as Reaction[];
 export const MAX_BODY_LENGTH = 4000;
 export const MAX_ROOM_NAME_LENGTH = 40;
+/** 첨부파일 한 개 최대 크기(백엔드가 내용으로 다시 확인) */
+export const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
+export const MAX_SEARCH_LENGTH = 100;
+/** 파일 고르기 창에 보일 형식(최종 판단은 백엔드가 파일 내용으로 함) */
+export const ATTACHMENT_ACCEPT = ".png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.zip,.txt,.md,.log,.csv";

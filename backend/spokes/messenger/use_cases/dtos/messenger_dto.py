@@ -1,12 +1,15 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...domain.constants.messenger_constants import (
+    MAX_ATTACHMENT_BASE64,
     MAX_BODY_LENGTH,
     MAX_GROUP_INVITES,
+    MAX_MENTIONS,
     MAX_ROOM_NAME_LENGTH,
+    AttachmentKind,
     Reaction,
     RoomKind,
 )
@@ -36,6 +39,16 @@ class MessengerLastMessage(BaseModel):
     deleted: bool
 
 
+class MessengerPin(BaseModel):
+    """공지·중요 메시지 고정(가장 최근 것이 방 위쪽 공지로 보임)"""
+
+    message_id: int
+    sender_name: str
+    preview: str
+    pinned_by_name: str
+    pinned_at: datetime
+
+
 class MessengerRoom(BaseModel):
     room_id: str
     kind: RoomKind
@@ -44,9 +57,12 @@ class MessengerRoom(BaseModel):
     pinned: bool
     muted: bool
     unread_count: int
+    # 읽지 않은 메시지 중 나를 @멘션한 수(알림을 끈 방도 배지에 더함)
+    mention_count: int
     last_message: MessengerLastMessage | None
     last_message_at: datetime
     joined_at: datetime
+    pins: list[MessengerPin]
 
 
 class MessengerReply(BaseModel):
@@ -65,6 +81,19 @@ class MessengerReactionSummary(BaseModel):
     reacted_by_me: bool
 
 
+class MessengerAttachment(BaseModel):
+    attachment_id: str
+    file_name: str
+    content_type: str
+    size_bytes: int
+    kind: AttachmentKind
+
+
+class MessengerMention(BaseModel):
+    member_key: str
+    display_name: str
+
+
 class MessengerMessage(BaseModel):
     message_id: int
     room_id: str
@@ -79,11 +108,29 @@ class MessengerMessage(BaseModel):
     deleted: bool
     reply_to: MessengerReply | None
     reactions: list[MessengerReactionSummary]
+    attachment: MessengerAttachment | None
+    mentions: list[MessengerMention]
+    mentions_me: bool
+    pinned: bool
 
 
 class MessengerMessagePage(BaseModel):
     messages: list[MessengerMessage]
     has_more: bool
+
+
+class MessengerSearchResult(BaseModel):
+    query: str
+    messages: list[MessengerMessage]
+
+
+class MessengerAttachmentFile(BaseModel):
+    """첨부파일 내용(우편함 첨부와 같은 방식: base64)"""
+
+    file_name: str
+    content_type: str
+    size_bytes: int
+    content_base64: str
 
 
 class MessengerReadState(BaseModel):
@@ -133,14 +180,33 @@ class MessengerAck(BaseModel):
 
 
 # 요청
+class AttachmentUpload(_Request):
+    file_name: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1, max_length=MAX_ATTACHMENT_BASE64)
+
+
 class SendMessageRequest(_Request):
     client_message_id: UUID
-    body: str = Field(min_length=1, max_length=MAX_BODY_LENGTH)
+    # 첨부만 보낼 때는 비워 둘 수 있습니다(본문·첨부 중 하나는 있어야 함).
+    body: str = Field(default="", max_length=MAX_BODY_LENGTH)
     reply_to_id: int | None = Field(default=None, ge=1)
+    mention_keys: list[str] = Field(default_factory=list, max_length=MAX_MENTIONS)
+    attachment: AttachmentUpload | None = None
+
+    @model_validator(mode="after")
+    def _needs_content(self) -> "SendMessageRequest":
+        if not self.body and self.attachment is None:
+            raise ValueError("메시지 내용이나 첨부파일이 필요합니다.")
+        return self
 
 
 class EditMessageRequest(_Request):
-    body: str = Field(min_length=1, max_length=MAX_BODY_LENGTH)
+    body: str = Field(default="", max_length=MAX_BODY_LENGTH)
+    mention_keys: list[str] = Field(default_factory=list, max_length=MAX_MENTIONS)
+
+
+class PinRequest(_Request):
+    pinned: bool
 
 
 class ReactionRequest(_Request):

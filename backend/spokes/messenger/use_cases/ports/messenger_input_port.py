@@ -2,13 +2,16 @@ from abc import ABC, abstractmethod
 
 from ..dtos.messenger_dto import (
     CreateGroupRequest,
+    EditMessageRequest,
     InviteMembersRequest,
     MessengerAck,
+    MessengerAttachmentFile,
     MessengerBootstrap,
     MessengerMessage,
     MessengerMessagePage,
     MessengerReadState,
     MessengerRoom,
+    MessengerSearchResult,
     MessengerSync,
     RoomSettingsRequest,
     SendMessageRequest,
@@ -38,12 +41,24 @@ class MessengerInputPort(ABC):
         """메시지 보내기"""
 
     @abstractmethod
-    async def edit_message(self, member: str, message_id: int, body: str) -> MessengerMessage:
-        """본인 메시지 수정"""
+    async def edit_message(self, member: str, message_id: int, data: EditMessageRequest) -> MessengerMessage:
+        """본인 메시지 수정(@멘션 포함)"""
 
     @abstractmethod
     async def delete_message(self, member: str, message_id: int) -> MessengerMessage:
-        """본인 메시지 삭제"""
+        """본인 메시지 삭제(첨부파일도 지움)"""
+
+    @abstractmethod
+    async def set_pin(self, member: str, message_id: int, pinned: bool) -> MessengerMessage:
+        """공지 고정/해제"""
+
+    @abstractmethod
+    async def search(self, member: str, query: str, room_id: str | None) -> MessengerSearchResult:
+        """볼 수 있는 메시지 검색(room_id 가 없으면 참여 중인 모든 방)"""
+
+    @abstractmethod
+    async def download_attachment(self, member: str, attachment_id: str) -> MessengerAttachmentFile:
+        """첨부파일 내려받기(볼 수 있는 메시지의 첨부만)"""
 
     @abstractmethod
     async def toggle_reaction(self, member: str, message_id: int, reaction: str) -> MessengerMessage:
