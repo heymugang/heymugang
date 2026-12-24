@@ -5,12 +5,12 @@ from fastapi import APIRouter
 
 from contact.controller.contact_controller import router as contact_router
 from contact.controller.mailbox_controller import router as mailbox_router
-from persona.controller.saju_admin_controller import router as saju_admin_router
-from persona.controller.saju_controller import router as saju_router
 from hub.orchestrator.adapter.inbound.api.v1.router.orchestrator_router import router as orchestrator_router
 from spokes.admin.controller.admin_controller import owner_router as activity_log_router
 from spokes.admin.controller.admin_controller import router as admin_router
 from spokes.chat.controller.chat_controller import router as chat_router
+from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import admin_router as saju_admin_router
+from spokes.guest.persona.adapter.inbound.api.v1.router.persona_router import router as saju_router
 from spokes.launcher.feature.controller.feature_controller import router as feature_router
 from spokes.member.controller.invitation_controller import router as member_invitation_router
 from spokes.member.controller.member_controller import router as member_router

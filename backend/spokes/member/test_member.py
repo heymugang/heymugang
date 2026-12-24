@@ -121,14 +121,14 @@ class TestAccess:
     )
     def test_admin_and_owner_reads(self, supabase, monkeypatch, role, admin_status, owner_status):
         from contact.service.mailbox_service import MailboxService
-        from persona.service.saju_request_service import SajuRequestService
+        from spokes.guest.persona.use_cases.interactors.persona_interactor import PersonaInteractor
 
         async def no_requests(self, status):
             return {"items": [], "counts": {}, "total_count": 0}
 
         # 우편함·사주 요청의 업무 로직은 각 Spoke 테스트가 맡고, 여기서는 권한만 봅니다.
         monkeypatch.setattr(MailboxService, "unread_count", lambda self: {"unread_count": 0})
-        monkeypatch.setattr(SajuRequestService, "list_requests", no_requests)
+        monkeypatch.setattr(PersonaInteractor, "list_requests", no_requests)
         client = {"guest": guest, "anonymous": new_client}.get(role, lambda: login(EMAILS[role]))()
         for path in ADMIN_READS:
             assert client.get(path).status_code == admin_status, path
