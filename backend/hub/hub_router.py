@@ -10,7 +10,7 @@ class HubRouter:
     """Hub: 등록된 Spoke 라우터를 접근 등급별 보안 의존성과 함께 하나의 라우터로 묶습니다.
 
     - 보안 의존성은 Facade 가 넘겨줍니다(Hub 는 Facade 를 import 하지 않아 Main → Facade → Hub → Spoke 한 방향을 지킵니다).
-    - 업무 로직·DB 접근은 하지 않습니다.
+    - 업무 로직·DB 접근은 하지 않습니다. 예외로 hub/orchestrator(Manager 에이전트)만 유스케이스를 둡니다(CLAUDE.md 1.1).
     """
 
     def __init__(

@@ -7,6 +7,7 @@ from contact.controller.contact_controller import router as contact_router
 from contact.controller.mailbox_controller import router as mailbox_router
 from persona.controller.saju_admin_controller import router as saju_admin_router
 from persona.controller.saju_controller import router as saju_router
+from hub.orchestrator.adapter.inbound.api.v1.router.orchestrator_router import router as orchestrator_router
 from spokes.admin.controller.admin_controller import owner_router as activity_log_router
 from spokes.admin.controller.admin_controller import router as admin_router
 from spokes.chat.controller.chat_controller import router as chat_router
@@ -71,6 +72,8 @@ class SpokeRegistry:
             SpokeEntry("mypage", mypage_router, "member"),
             # HEYMUGANG OFFICE 실시간 접속 상태: 자리별 접속 여부 조회·heartbeat(OWNER·ADMIN)
             SpokeEntry("office_presence", office_presence_router, "admin"),
+            # Manager 오케스트레이터(hub/orchestrator): 작업 내용으로 라운지 담당 에이전트 선택(OWNER 전용)
+            SpokeEntry("orchestrator", orchestrator_router, "owner"),
         )
 
     def activities(self) -> dict[tuple[str, str], UsageService]:

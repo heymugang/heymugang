@@ -24,10 +24,11 @@
 | --- | --- | --- |
 | Main | [backend/main.py](backend/main.py) | 앱 생성, CORS, `FacadeGateway().mount(app)` 호출만. API·인증·업무 로직을 두지 않습니다. |
 | Facade | `backend/facade/` | 모든 요청의 입구. `config`(환경 변수·허용 Origin·쿠키 이름), `security`(`require_frontend`·`current_user`·`require_admin`·`current_member_or_guest`), `auth`(로그인·회원가입·로그아웃·`/me`·게스트, Supabase Auth 호출), `activity`(`/visit`, 접속·활동 기록 미들웨어), `gateway`(전체 연결) |
-| Hub | `backend/hub/` | `spoke_registry.py`에 Spoke 목록과 접근 등급(`public`·`member`·`member_or_guest`·`admin`)을 등록하고, `hub_router.py`가 Facade 에게 받은 보안 의존성을 붙여 하나의 라우터로 묶습니다. 업무 로직·DB 접근 없음. |
+| Hub | `backend/hub/` | `spoke_registry.py`에 Spoke 목록과 접근 등급(`public`·`member`·`member_or_guest`·`admin`)을 등록하고, `hub_router.py`가 Facade 에게 받은 보안 의존성을 붙여 하나의 라우터로 묶습니다. 업무 로직·DB 접근 없음(단, 아래 `hub/orchestrator` 예외). |
 | Spoke | `backend/spokes/*`(titanic, seoul, launcher/feature, admin, chat), `backend/contact`, `backend/persona` | 기능별 Controller → Service → Repository. Facade·Hub·다른 Spoke 를 import 하지 않습니다. |
 
 - 새 기능(Spoke)은 `hub/spoke_registry.py`에만 등록합니다(mugang-mvc 스킬). `main.py`와 Facade 는 수정하지 않습니다.
+- **Hub 오케스트레이터 예외**: `backend/hub/orchestrator/`(Manager 에이전트)는 Hub 안에서 유일하게 업무 흐름(유스케이스)을 둘 수 있습니다. 구조는 `adapter/inbound`(라우터·스키마) → `app/ports/input`(유스케이스 계약) → `app/use_cases`(interactor)입니다. Spoke 를 호출할 수는 있지만(Hub → Spoke), Spoke·Facade 가 오케스트레이터를 import 하지 않습니다. DB 접근은 직접 하지 않고 Spoke 를 통합니다. 라우터는 다른 Spoke 와 같이 `spoke_registry.py`에 접근 등급과 함께 등록해야 열립니다.
 - 서버는 `backend/` 안에서 `uvicorn main:app`으로 실행하고 Vercel 도 `backend/`를 루트로 배포하므로, 운영 코드의 import 는 `facade.`·`hub.`·`spokes.`처럼 시작하고 `backend.` 접두어를 쓰지 않습니다(저장소 루트에서 실행하는 pytest 테스트 파일만 예외).
 
 ### 필수 준수 사항
@@ -139,6 +140,12 @@ API 계약 명시: API의 요청 및 응답 구조는 Pydantic 모델과 TypeScr
 ### 3.4 목표 주도 실행 (Goal-Driven Execution)
 - 작업을 시작할 때 검증 가능한 완료 기준을 먼저 세우고, 구현 후 반드시 아래 하네스 체크를 직접 실행해 통과를 확인한 뒤 보고합니다.
 - 추측으로 "동작할 것"이라 보고하지 않고, 실제 실행한 명령의 결과와 한계(예: Supabase 실서버 연결 여부)를 정확히 구분해 전달합니다.
+
+### 3.5 승인 경계 (Approval Gates)
+- 사용자 승인 없이 commit, push, merge, 배포, 파일 삭제를 하지 않습니다. 승인은 그 요청 한 번에만 적용됩니다.
+- 운영 DB(Supabase 운영 프로젝트)와 운영 환경 변수(`backend/.env`, Vercel 환경 변수)는 읽기 외에 변경하지 않습니다. 테스트는 가짜 Supabase fixture 로 실행합니다.
+- 작업과 무관한 변경(예: contact, infra)을 발견하면 수정하지 않고 보고만 합니다.
+- 작업 시작 전 `git ls-files --deleted`로 추적 중인 파일이 사라졌는지 확인하고, 사라졌으면 작업을 시작하지 않고 먼저 알립니다.
 
 ---
 
