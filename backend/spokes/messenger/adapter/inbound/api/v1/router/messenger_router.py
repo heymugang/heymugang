@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from ......adapter.outbound.orm.messenger_orm import MessengerOrm
-from ......domain.constants.messenger_constants import PAGE_SIZE
+from ......domain.constants.messenger_constants import MAX_SEARCH_LENGTH, PAGE_SIZE
 from ......use_cases.interactors.messenger_interactor import MessengerInteractor
 from ..schema.messenger_schema import (
     CreateGroupRequest,
@@ -11,13 +11,16 @@ from ..schema.messenger_schema import (
     InviteMembersRequest,
     MarkReadRequest,
     MessengerAck,
+    MessengerAttachmentFile,
     MessengerBootstrap,
     MessengerMessage,
     MessengerMessagePage,
     MessengerReadState,
     MessengerRoom,
+    MessengerSearchResult,
     MessengerSync,
     OpenDirectRequest,
+    PinRequest,
     ReactionRequest,
     RenameRoomRequest,
     RoomSettingsRequest,
@@ -127,7 +130,7 @@ async def update_settings(data: RoomSettingsRequest, request: Request, room_id: 
 
 @router.post("/messages/{message_id}/edit")
 async def edit_message(data: EditMessageRequest, request: Request, message_id: int = MessageId) -> MessengerMessage:
-    return await _interactor().edit_message(_member(request), message_id, data.body)
+    return await _interactor().edit_message(_member(request), message_id, data)
 
 
 @router.post("/messages/{message_id}/delete")
@@ -138,3 +141,25 @@ async def delete_message(request: Request, message_id: int = MessageId) -> Messe
 @router.post("/messages/{message_id}/reactions")
 async def toggle_reaction(data: ReactionRequest, request: Request, message_id: int = MessageId) -> MessengerMessage:
     return await _interactor().toggle_reaction(_member(request), message_id, data.reaction)
+
+
+@router.post("/messages/{message_id}/pin")
+async def set_pin(data: PinRequest, request: Request, message_id: int = MessageId) -> MessengerMessage:
+    return await _interactor().set_pin(_member(request), message_id, data.pinned)
+
+
+@router.get("/search")
+async def search(
+    request: Request,
+    response: Response,
+    q: str = Query(min_length=1, max_length=MAX_SEARCH_LENGTH),
+    room_id: UUID | None = Query(default=None),
+) -> MessengerSearchResult:
+    _no_store(response)
+    return await _interactor().search(_member(request), q, str(room_id) if room_id else None)
+
+
+@router.get("/attachments/{attachment_id}")
+async def download_attachment(request: Request, response: Response, attachment_id: UUID) -> MessengerAttachmentFile:
+    _no_store(response)
+    return await _interactor().download_attachment(_member(request), str(attachment_id))

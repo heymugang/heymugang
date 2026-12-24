@@ -1,21 +1,27 @@
 import { api, ApiError } from "@/lib/api";
+import { cachedFileUrl, readAsBase64, rememberUrl } from "@/lib/messenger-files";
 import type {
   CreateGroupRequest,
   EditMessageRequest,
   InviteMembersRequest,
   MarkReadRequest,
   MessengerAck,
+  MessengerAttachmentFile,
   MessengerMessage,
   MessengerMessagePage,
+  MessengerPin,
   MessengerReadState,
   MessengerRoom,
+  MessengerSearchResult,
   OpenDirectRequest,
+  PinRequest,
   Reaction,
   ReactionRequest,
   RenameRoomRequest,
   RoomSettingsRequest,
   SendMessageRequest,
 } from "@/lib/messenger-types";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/messenger-types";
 import type { CharacterKey } from "@/store/auth-store";
 import { useAuthStore } from "@/store/auth-store";
 import { useMessengerStore } from "@/store/messenger-store";
@@ -95,37 +101,107 @@ async function deliver(roomId: string, payload: SendMessageRequest): Promise<voi
   }
 }
 
-export function sendMessage(roomId: string, body: string): void {
-  const text = body.trim();
-  if (!text) return;
+/** 본문의 @이름 중 이 방 참여자(나 제외)만 멘션 키로 바꿉니다. 긴 이름부터 맞춰 "@무강팀"이 "@무강"으로 잘리지 않게 합니다. */
+export function mentionKeysFor(roomId: string, body: string): string[] {
+  const state = store();
+  const room = state.rooms[roomId];
+  if (!room || !body.includes("@")) return [];
+  const candidates = state.members
+    .filter((m) => m.member_key !== state.me && room.member_keys.includes(m.member_key))
+    .sort((a, b) => b.display_name.length - a.display_name.length);
+  const keys: string[] = [];
+  let rest = body;
+  for (const member of candidates) {
+    const token = `@${member.display_name}`;
+    if (rest.includes(token)) {
+      keys.push(member.member_key);
+      rest = rest.split(token).join(" ");
+    }
+  }
+  return keys;
+}
+
+function replyPreview(roomId: string) {
   const replyTo = store().replyTo[roomId] ?? null;
+  if (!replyTo) return null;
+  return {
+    message_id: replyTo.message_id,
+    visible: true,
+    sender_name: replyTo.sender_name,
+    preview: (replyTo.body || (replyTo.attachment ? `📎 ${replyTo.attachment.file_name}` : "")).slice(0, 120),
+    deleted: replyTo.deleted,
+  };
+}
+
+const IMAGE_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp" };
+
+/**
+ * 첨부 준비(파일 고르기·끌어다 놓기·Ctrl+V 붙여넣기 공통): 3MB 를 넘으면 안내만 하고, 이미지는 미리보기를 만듭니다.
+ * 형식이 맞는지는 백엔드가 파일 내용으로 다시 확인합니다.
+ */
+export async function attachFile(roomId: string, file: File, pasted = false): Promise<void> {
+  if (file.size === 0) return store().setNotice("빈 파일은 보낼 수 없습니다.");
+  if (file.size > MAX_ATTACHMENT_BYTES) return store().setNotice("첨부파일은 3MB 이하만 보낼 수 있습니다.");
+  let content_base64: string;
+  try {
+    content_base64 = await readAsBase64(file);
+  } catch {
+    return store().setNotice("파일을 읽지 못했습니다.");
+  }
+  const extension = IMAGE_TYPES[file.type];
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
+  // 붙여넣은 스크린샷은 이름이 image.png 처럼 겹치므로 시각을 붙입니다.
+  const file_name = pasted && extension ? `screenshot-${stamp}${extension}` : file.name || `file-${stamp}`;
+  const preview_url = extension ? URL.createObjectURL(file) : null;
+  if (preview_url) rememberUrl(preview_url);
+  store().setAttachment(roomId, { file_name, size_bytes: file.size, kind: extension ? "image" : "file", content_base64, preview_url });
+}
+
+/** 보내기: 본문·첨부 중 하나는 있어야 합니다. 첨부는 방마다 하나(입력창 위 미리보기)입니다. */
+export function sendMessage(roomId: string, body: string): boolean {
+  const text = body.trim();
+  const attachment = store().attachments[roomId] ?? null;
+  if (!text && !attachment) return false;
+  const reply = replyPreview(roomId);
+  const mention_keys = mentionKeysFor(roomId, text);
   const client_message_id = crypto.randomUUID();
   store().addPending({
     client_message_id,
     room_id: roomId,
     body: text,
-    reply_to: replyTo
-      ? {
-          message_id: replyTo.message_id,
-          visible: true,
-          sender_name: replyTo.sender_name,
-          preview: replyTo.body.slice(0, 120),
-          deleted: replyTo.deleted,
-        }
-      : null,
-    reply_to_id: replyTo?.message_id ?? null,
+    reply_to: reply,
+    reply_to_id: reply?.message_id ?? null,
+    mention_keys,
+    attachment,
     created_at: new Date().toISOString(),
     failed: false,
   });
   store().setReplyTo(roomId, null);
-  void deliver(roomId, { client_message_id, body: text, reply_to_id: replyTo?.message_id ?? null });
+  // 첨부는 보내는 중인 메시지로 옮겼으므로 미리보기 URL 은 그쪽에서 해제합니다.
+  useMessengerStore.setState((state) => ({ attachments: { ...state.attachments, [roomId]: null } }));
+  void deliver(roomId, {
+    client_message_id,
+    body: text,
+    reply_to_id: reply?.message_id ?? null,
+    mention_keys,
+    attachment: attachment ? { file_name: attachment.file_name, content_base64: attachment.content_base64 } : null,
+  });
+  return true;
 }
 
 export function retrySend(roomId: string, clientMessageId: string): void {
   const pending = store().pending[roomId]?.find((p) => p.client_message_id === clientMessageId);
   if (!pending) return;
   store().retryPending(roomId, clientMessageId);
-  void deliver(roomId, { client_message_id: clientMessageId, body: pending.body, reply_to_id: pending.reply_to_id });
+  void deliver(roomId, {
+    client_message_id: clientMessageId,
+    body: pending.body,
+    reply_to_id: pending.reply_to_id,
+    mention_keys: pending.mention_keys,
+    attachment: pending.attachment
+      ? { file_name: pending.attachment.file_name, content_base64: pending.attachment.content_base64 }
+      : null,
+  });
 }
 
 async function updateMessage(roomId: string, path: string, body: object, fallback: string): Promise<boolean> {
@@ -139,7 +215,8 @@ async function updateMessage(roomId: string, path: string, body: object, fallbac
 }
 
 export function editMessage(message: MessengerMessage, body: string): Promise<boolean> {
-  const payload: EditMessageRequest = { body: body.trim() };
+  const text = body.trim();
+  const payload: EditMessageRequest = { body: text, mention_keys: mentionKeysFor(message.room_id, text) };
   return updateMessage(message.room_id, `/messenger/messages/${message.message_id}/edit`, payload, "메시지를 수정하지 못했습니다.");
 }
 
@@ -152,13 +229,66 @@ export function toggleReaction(message: MessengerMessage, reaction: Reaction): P
   return updateMessage(message.room_id, `/messenger/messages/${message.message_id}/reactions`, payload, "반응을 남기지 못했습니다.");
 }
 
+/** 공지 고정/해제: 방 위쪽 공지를 바로 바꾸고, 다른 팀원 화면은 동기화로 바뀝니다. */
+export async function setPin(message: MessengerMessage, pinned: boolean): Promise<boolean> {
+  if (!pinned) return unpinMessage(message.room_id, message.message_id);
+  const payload: PinRequest = { pinned };
+  const ok = await updateMessage(message.room_id, `/messenger/messages/${message.message_id}/pin`, payload, "공지를 바꾸지 못했습니다.");
+  const room = store().rooms[message.room_id];
+  if (!ok || !room) return ok;
+  const others = room.pins.filter((pin) => pin.message_id !== message.message_id);
+  const me = store().members.find((m) => m.member_key === store().me);
+  const pin: MessengerPin = {
+    message_id: message.message_id,
+    sender_name: message.sender_name,
+    preview: (message.body || (message.attachment ? `📎 ${message.attachment.file_name}` : "")).slice(0, 120),
+    pinned_by_name: me?.display_name ?? "나",
+    pinned_at: new Date().toISOString(),
+  };
+  store().setRoomPins(message.room_id, [pin, ...others]);
+  return ok;
+}
+
+/** 공지 해제(방 위쪽 공지 목록에서도 쓸 수 있도록 메시지 ID 로) */
+export async function unpinMessage(roomId: string, messageId: number): Promise<boolean> {
+  const payload: PinRequest = { pinned: false };
+  const ok = await updateMessage(roomId, `/messenger/messages/${messageId}/pin`, payload, "공지를 해제하지 못했습니다.");
+  const room = store().rooms[roomId];
+  if (ok && room) store().setRoomPins(roomId, room.pins.filter((pin) => pin.message_id !== messageId));
+  return ok;
+}
+
+/** 메시지 검색(roomId 가 없으면 참여 중인 모든 방). 내가 볼 수 있는 기록만 옵니다. */
+export async function searchMessages(query: string, roomId: string | null): Promise<MessengerMessage[] | null> {
+  const params = new URLSearchParams({ q: query });
+  if (roomId) params.set("room_id", roomId);
+  try {
+    return (await api<MessengerSearchResult>(`/messenger/search?${params}`)).messages;
+  } catch (err) {
+    handleMessengerError(err, "검색하지 못했습니다.");
+    return null;
+  }
+}
+
+/** 첨부파일 → 화면용 Blob URL(한 번만 받음) */
+export function attachmentUrl(attachmentId: string): Promise<{ url: string; type: string }> {
+  return cachedFileUrl(attachmentId, () => api<MessengerAttachmentFile>(`/messenger/attachments/${attachmentId}`));
+}
+
+/** 검색 결과·공지에서 고른 메시지로: 방을 열고 그 메시지까지 이전 기록을 불러와 보여 줍니다. */
+export function jumpToMessage(roomId: string, messageId: number): void {
+  void openRoom(roomId);
+  store().jump(roomId, messageId);
+}
+
 const reading = new Map<string, number>();
 
 /** 읽음 처리: 이미 보낸 위치보다 뒤일 때만 보냅니다. */
 export function markRead(roomId: string, messageId: number): void {
   const state = store();
   const mine = state.me ? (state.reads[roomId]?.[state.me] ?? 0) : 0;
-  if (messageId <= Math.max(mine, reading.get(roomId) ?? 0) && !state.rooms[roomId]?.unread_count) return;
+  const room = state.rooms[roomId];
+  if (messageId <= Math.max(mine, reading.get(roomId) ?? 0) && !room?.unread_count && !room?.mention_count) return;
   reading.set(roomId, messageId);
   state.markReadLocal(roomId, messageId);
   const payload: MarkReadRequest = { message_id: messageId };

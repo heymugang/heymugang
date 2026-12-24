@@ -21,6 +21,18 @@ MEMBERS_REFRESH_SECONDS = 60
 # OFFICE 접속 상태(office_presence_seats)의 만료 시간과 같게 둡니다.
 PRESENCE_TTL_SECONDS = 120
 
+# 2차: 첨부·고정·멘션·검색
+AttachmentKind = Literal["image", "file"]
+MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024
+# base64 로 보낸 3MB 파일의 최대 글자 수(4/3 배)
+MAX_ATTACHMENT_BASE64 = (MAX_ATTACHMENT_BYTES + 2) // 3 * 4
+MAX_FILE_NAME_LENGTH = 120
+STORAGE_BUCKET = "messenger-attachments"
+MAX_MENTIONS = 50
+MAX_PINS_PER_ROOM = 20
+MAX_SEARCH_LENGTH = 100
+SEARCH_LIMIT = 50
+
 # 화면에 보일 이름이 없을 때
 UNKNOWN_MEMBER_NAME = "알 수 없는 팀원"
 EMPTY_DIRECT_NAME = "대화 상대 없음"

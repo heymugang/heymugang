@@ -21,7 +21,7 @@ function MemberPicker({
   selected: Set<string>;
   onToggle: (key: string) => void;
 }) {
-  if (members.length === 0) return <p className="text-sm text-muted-foreground">초대할 수 있는 팀원이 없습니다.</p>;
+  if (members.length === 0) return <p className="text-[15px] text-muted-foreground">초대할 수 있는 팀원이 없습니다.</p>;
   return (
     <ul className="max-h-56 space-y-1 overflow-y-auto">
       {members.map((member) => (
@@ -31,11 +31,11 @@ function MemberPicker({
               type="checkbox"
               checked={selected.has(member.member_key)}
               onChange={() => onToggle(member.member_key)}
-              className="size-4 accent-violet-500"
+              className="size-5 accent-violet-500"
             />
             <MemberAvatar character={member.character_key} name={member.display_name} online={member.online} size="sm" />
-            <span className="text-sm">{member.display_name}</span>
-            <span className="ml-auto text-[11px] text-muted-foreground uppercase">{member.role}</span>
+            <span className="text-base">{member.display_name}</span>
+            <span className="ml-auto text-xs text-muted-foreground uppercase">{member.role}</span>
           </label>
         </li>
       ))}

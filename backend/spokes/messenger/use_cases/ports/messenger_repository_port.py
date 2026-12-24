@@ -21,7 +21,7 @@ class MessengerRepositoryPort(ABC):
 
     @abstractmethod
     async def rooms(self, member: str) -> list[dict[str, Any]]:
-        """내가 참여 중인 방 목록(전체 팀 방은 처음 열 때 자동 참여)"""
+        """내가 참여 중인 방 목록(기존 팀원은 서비스 시작 시점부터 전체 팀 방 구성원)"""
 
     @abstractmethod
     async def room_members(self, member: str, room_id: str) -> list[dict[str, Any]]:
@@ -61,17 +61,48 @@ class MessengerRepositoryPort(ABC):
 
     @abstractmethod
     async def send_message(
-        self, member: str, room_id: str, client_message_id: str, body: str, reply_to_id: int | None
-    ) -> int:
-        """메시지 저장(같은 client_message_id 는 한 번만) → 메시지 ID"""
+        self,
+        member: str,
+        room_id: str,
+        client_message_id: str,
+        body: str,
+        reply_to_id: int | None,
+        mention_ids: list[str],
+        attachment: dict[str, Any] | None,
+    ) -> tuple[int, bool]:
+        """메시지 저장(같은 client_message_id 는 한 번만) → (메시지 ID, 새로 저장했는지)"""
 
     @abstractmethod
-    async def edit_message(self, member: str, message_id: int, body: str) -> None:
-        """본인 메시지 수정"""
+    async def edit_message(self, member: str, message_id: int, body: str, mention_ids: list[str]) -> None:
+        """본인 메시지 수정(멘션도 다시 저장)"""
 
     @abstractmethod
-    async def delete_message(self, member: str, message_id: int) -> None:
-        """본인 메시지 삭제"""
+    async def delete_message(self, member: str, message_id: int) -> list[str]:
+        """본인 메시지 삭제 → 지운 첨부파일의 저장 경로"""
+
+    @abstractmethod
+    async def set_pin(self, member: str, message_id: int, pinned: bool) -> None:
+        """공지 고정/해제(방 참여자 누구나)"""
+
+    @abstractmethod
+    async def search(self, member: str, text: str, room_id: str | None, limit: int) -> list[int]:
+        """볼 수 있는 메시지 중 본문·첨부파일 이름이 맞는 메시지 ID(최신순)"""
+
+    @abstractmethod
+    async def attachment(self, member: str, attachment_id: str) -> dict[str, Any] | None:
+        """볼 수 있는 메시지의 첨부 정보: storage_path, file_name, content_type, size_bytes"""
+
+    @abstractmethod
+    async def upload_object(self, path: str, content: bytes, content_type: str) -> None:
+        """비공개 버킷에 파일 저장(같은 경로 덮어쓰기 금지)"""
+
+    @abstractmethod
+    async def download_object(self, path: str) -> bytes:
+        """비공개 버킷에서 파일 읽기"""
+
+    @abstractmethod
+    async def remove_objects(self, paths: list[str]) -> None:
+        """비공개 버킷에서 파일 지우기(실패해도 메신저 동작은 계속)"""
 
     @abstractmethod
     async def toggle_reaction(self, member: str, message_id: int, reaction: str) -> bool:
