@@ -233,7 +233,7 @@ export function MemberManagement({ onUnauthorized }: { onUnauthorized: () => voi
   }, [handleError]);
 
   return (
-    <div className="max-w-5xl">
+    <div className="mx-auto w-full max-w-6xl">
       <h2 className="text-2xl font-semibold tracking-tight">회원 관리</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         지정된 회원만 로그인할 수 있습니다. 본명은 이 화면에서만 표시됩니다.

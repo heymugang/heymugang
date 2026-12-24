@@ -84,7 +84,7 @@ export function AdminActivityLogs({ onUnauthorized }: { onUnauthorized: () => vo
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto w-full max-w-6xl">
       <h2 className="text-2xl font-semibold tracking-tight">접속 및 활동 이력</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         사용자 식별 번호는 가명 처리된 값이며, 이름·이메일·IP·입력 내용은 기록하지 않습니다. 시간은 한국 시간(KST) 기준이고 로그는 90일간
