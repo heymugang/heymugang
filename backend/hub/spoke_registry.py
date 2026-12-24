@@ -14,6 +14,7 @@ from spokes.launcher.feature.controller.feature_controller import router as feat
 from spokes.member.controller.invitation_controller import router as member_invitation_router
 from spokes.member.controller.member_controller import router as member_router
 from spokes.member.controller.mypage_controller import router as mypage_router
+from spokes.messenger.adapter.inbound.api.v1.router.messenger_router import router as messenger_router
 from spokes.office.controller.presence_controller import router as office_presence_router
 from spokes.seoul.controller.cctv_controller import router as cctv_router
 from spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
@@ -71,6 +72,8 @@ class SpokeRegistry:
             SpokeEntry("mypage", mypage_router, "member"),
             # HEYMUGANG OFFICE 실시간 접속 상태: 자리별 접속 여부 조회·heartbeat(OWNER·ADMIN)
             SpokeEntry("office_presence", office_presence_router, "admin"),
+            # HEYMUGANG TEAM 메신저: 팀·그룹·1:1 대화(OWNER·ADMIN, 방 참여 여부는 DB 함수가 매번 확인)
+            SpokeEntry("messenger", messenger_router, "admin"),
         )
 
     def activities(self) -> dict[tuple[str, str], UsageService]:

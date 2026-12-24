@@ -11,6 +11,8 @@ const HALF_WIDTH = IMAGE_WIDTH / 2;
 // 명패 위치: 원본 이미지에서 잰 책상 앞면의 중심(px). 비율로 바꿔 쓰므로 화면 크기가 바뀌어도 책상에 붙어 있습니다.
 const NAMEPLATE_WIDTH = 134;
 const NAMEPLATE_CENTER_Y = 296;
+// 명패 위 대화 버튼의 높이(px, 원본 기준). 명패 크기와 비슷하게 잡아 명패를 눌러도 열립니다.
+const NAMEPLATE_HEIGHT = 64;
 
 /** 원본 이미지에서 잰 캐릭터 영역(px, 각 절반 기준). 공석일 때 이 영역만 반투명하게 가립니다. */
 type SeatArea = { left: number; top: number; width: number; height: number };
@@ -93,8 +95,17 @@ function seatStyle(seat: SeatArea): CSSProperties {
   };
 }
 
-/** HEYMUGANG OFFICE 일러스트와 책상 명패, 자리 상태 */
-export function OfficeIllustration({ online = {} }: { online?: SeatOnline }) {
+/**
+ * HEYMUGANG OFFICE 일러스트와 책상 명패, 자리 상태.
+ * onOpenChat 이 있으면(OWNER·ADMIN) 캐릭터·명패 위에 투명 버튼을 겹쳐 1:1 대화를 엽니다. 그림·명패·배치는 바꾸지 않습니다.
+ */
+export function OfficeIllustration({
+  online = {},
+  onOpenChat,
+}: {
+  online?: SeatOnline;
+  onOpenChat?: (character: CharacterKey) => void;
+}) {
   return (
     <div className="@container/office w-full max-w-[1116px]">
       <div className="grid gap-1 overflow-hidden rounded-xl border-2 border-violet-400/50 bg-violet-400/50 shadow-[0_8px_30px_-12px_rgba(139,92,246,0.55)] @2xl/office:grid-cols-2 @2xl/office:gap-0">
@@ -115,10 +126,38 @@ export function OfficeIllustration({ online = {} }: { online?: SeatOnline }) {
             {half.desks.map((desk) => (
               <Nameplate key={desk.name} desk={desk} online={online[desk.character]} />
             ))}
+            {onOpenChat &&
+              half.desks.map((desk) => (
+                <ChatHotspots key={`chat-${desk.name}`} desk={desk} onOpen={() => onOpenChat(desk.character)} />
+              ))}
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+/** 캐릭터 자리와 명패 위의 투명 버튼(보이는 변화 없음, 키보드 포커스 때만 테두리) */
+function ChatHotspots({ desk, onOpen }: { desk: Desk; onOpen: () => void }) {
+  const hotspot = "absolute cursor-pointer rounded-md bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-violet-300";
+  const label = `${desk.name}와 1:1 대화 열기`;
+  return (
+    <>
+      <button type="button" aria-label={label} onClick={onOpen} style={seatStyle(desk.seat)} className={hotspot} />
+      <button
+        type="button"
+        aria-label={label}
+        tabIndex={-1}
+        onClick={onOpen}
+        style={{
+          left: percentX(desk.center_x - NAMEPLATE_WIDTH / 2),
+          top: percentY(NAMEPLATE_CENTER_Y - NAMEPLATE_HEIGHT / 2),
+          width: percentX(NAMEPLATE_WIDTH),
+          height: percentY(NAMEPLATE_HEIGHT),
+        }}
+        className={hotspot}
+      />
+    </>
   );
 }
 

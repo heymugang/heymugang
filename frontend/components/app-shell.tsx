@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { MessengerRoot } from "@/components/messenger/messenger-root";
 import { Navbar } from "@/components/navbar";
 import { PasswordChangeForm } from "@/components/password-change-form";
 import { useOfficeHeartbeat } from "@/hooks/use-office-heartbeat";
@@ -18,7 +19,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [loadSession]);
 
   // OWNER·ADMIN 접속 상태(HEYMUGANG OFFICE 자리). 임시 비밀번호 상태에서는 보내지 않습니다.
-  useOfficeHeartbeat(Boolean(user?.is_admin && !user.must_change_password));
+  const isStaff = Boolean(user?.is_admin && !user.must_change_password);
+  useOfficeHeartbeat(isStaff);
 
   // 화면 접속 기록: 오늘 방문자 집계(기존) + 접속 및 활동 이력의 화면 조회. 새로고침 중복은 백엔드가 막습니다.
   useEffect(() => {
@@ -49,6 +51,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           children
         )}
       </div>
+      {/* HEYMUGANG TEAM 메신저: OWNER·ADMIN 에게만 보이며, 권한은 백엔드가 요청마다 다시 확인합니다. */}
+      {isStaff && <MessengerRoot />}
     </div>
   );
 }
