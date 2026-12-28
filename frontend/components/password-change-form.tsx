@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { OwnerAccessGate } from "@/components/owner-access-gate";
 import { PasswordInput } from "@/components/password-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,7 @@ type PasswordChangeFormProps = {
 /** 비밀번호 변경: 최초 로그인(forced)과 마이페이지(/account)에서 함께 씁니다. */
 export function PasswordChangeForm({ forced = false, embedded = false }: PasswordChangeFormProps) {
   const setUser = useAuthStore((state) => state.setUser);
+  const isOwner = useAuthStore((state) => state.user?.role === "owner");
   const { unauthorized } = useAuthNavigation();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -141,6 +143,9 @@ export function PasswordChangeForm({ forced = false, embedded = false }: Passwor
       </Card>
   );
 
-  if (embedded) return card;
-  return <main className="flex flex-1 items-center justify-center bg-muted p-6">{card}</main>;
+  // OWNER 는 추가 인증을 마쳐야 비밀번호를 바꿀 수 있습니다(기능이 꺼져 있으면 바로 열립니다).
+  const content = isOwner ? <OwnerAccessGate returnTo="account">{card}</OwnerAccessGate> : card;
+
+  if (embedded) return content;
+  return <main className="flex flex-1 items-center justify-center bg-muted p-6">{content}</main>;
 }

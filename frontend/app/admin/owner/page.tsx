@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AccessDenied } from "@/components/access-denied";
 import { LoginPanel } from "@/components/login-panel";
+import { OwnerAccessGate } from "@/components/owner-access-gate";
 import { OwnerDashboard } from "@/components/owner-dashboard";
 import { Button } from "@/components/ui/button";
 import { TEAM_ADMIN_PATH } from "@/lib/home-path";
@@ -26,5 +27,9 @@ export default function OwnerAdminPage() {
     );
   }
 
-  return <OwnerDashboard user={user} />;
+  return (
+    <OwnerAccessGate returnTo="owner">
+      <OwnerDashboard user={user} />
+    </OwnerAccessGate>
+  );
 }

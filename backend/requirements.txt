@@ -11,3 +11,4 @@ openpyxl
 scipy>=1.9
 folium>=0.15
 resend>=2.0
+PyJWT[crypto]>=2.15

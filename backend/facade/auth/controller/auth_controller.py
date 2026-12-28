@@ -1,19 +1,31 @@
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
 from ...config.facade_config import ACCESS_COOKIE
-from ...security.security_guard import authenticated_member, require_frontend
+from ...security.security_guard import owner_login, password_change_member, require_frontend
 from ..model.auth_model import (
     Credentials,
     GoogleCallback,
     GoogleLoginStart,
     GuestSessionResult,
     MemberIdentity,
+    OwnerAccessCallback,
+    OwnerAccessResult,
+    OwnerAccessStart,
+    OwnerAccessStartResult,
+    OwnerAccessStatus,
     PasswordChange,
     SessionResult,
     SignupResult,
 )
 from ..service.auth_service import GUEST_COOKIE, GUEST_SESSION_SECONDS, AuthService
 from ..service.google_login_service import OAUTH_COOKIE, OAUTH_SESSION_SECONDS, GoogleLoginService
+from ..service.owner_access_service import (
+    OWNER_ACCESS_COOKIE,
+    OWNER_ACCESS_SECONDS,
+    OWNER_OAUTH_COOKIE,
+    OWNER_OAUTH_SECONDS,
+    OwnerAccessService,
+)
 
 # Facade 인증 API. Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답(쿠키 포함) 반환만 합니다.
 # 경로·의존성은 backend/main.py 에 있던 것과 같습니다.
@@ -74,6 +86,44 @@ async def finish_google_login(data: GoogleCallback, request: Request, response: 
     return SessionResult(**AuthService.member_result(member))
 
 
+# OWNER 추가 인증(Cloudflare Access): 기존 OWNER 로그인 위에 더합니다. OWNER 로 로그인한 요청만 받습니다.
+@router.get("/owner-access")
+async def owner_access_status(request: Request, member: MemberIdentity = Depends(owner_login)) -> OwnerAccessStatus:
+    return OwnerAccessService().status(
+        member, request.cookies[ACCESS_COOKIE], request.cookies.get(OWNER_ACCESS_COOKIE)
+    )
+
+
+@router.post("/owner-access/start")
+async def start_owner_access(
+    data: OwnerAccessStart, request: Request, response: Response, member: MemberIdentity = Depends(owner_login)
+) -> OwnerAccessStartResult:
+    authorization_url, cookie = OwnerAccessService().start(
+        member, request.cookies[ACCESS_COOKIE], data.return_to, request.headers["origin"]
+    )
+    response.set_cookie(
+        OWNER_OAUTH_COOKIE, cookie, httponly=True, samesite="lax", secure=is_https(request),
+        max_age=OWNER_OAUTH_SECONDS,
+    )
+    return OwnerAccessStartResult(authorization_url=authorization_url)
+
+
+@router.post("/owner-access/callback")
+async def finish_owner_access(
+    data: OwnerAccessCallback, request: Request, response: Response, member: MemberIdentity = Depends(owner_login)
+) -> OwnerAccessResult:
+    proof, result = await OwnerAccessService().finish(
+        member, request.cookies[ACCESS_COOKIE], data, request.cookies.get(OWNER_OAUTH_COOKIE),
+        request.headers["origin"],
+    )
+    response.set_cookie(
+        OWNER_ACCESS_COOKIE, proof, httponly=True, samesite="lax", secure=is_https(request),
+        max_age=OWNER_ACCESS_SECONDS,
+    )
+    clear_cookie(request, response, OWNER_OAUTH_COOKIE)
+    return result
+
+
 @session_router.post("/login", dependencies=[Depends(require_frontend)])
 async def login(data: Credentials, request: Request, response: Response) -> SessionResult:
     service = AuthService()
@@ -91,12 +141,14 @@ async def change_password(
     data: PasswordChange,
     request: Request,
     response: Response,
-    member: MemberIdentity = Depends(authenticated_member),
+    member: MemberIdentity = Depends(password_change_member),
 ) -> SessionResult:
     service = AuthService()
     client_ip = service.client_ip(request.headers, request.client.host if request.client else "")
     session, updated = await service.change_password(member, data, client_ip)
     set_session_cookie(request, response, session)
+    # 새 세션이 발급되므로 이전 세션에 묶인 추가 인증(OWNER)은 끝냅니다.
+    clear_cookie(request, response, OWNER_ACCESS_COOKIE)
     return SessionResult(**AuthService.member_result(updated))
 
 
@@ -116,4 +168,5 @@ async def logout(request: Request, response: Response, naebiseo_access: str | No
     await AuthService().logout(naebiseo_access)
     clear_cookie(request, response, ACCESS_COOKIE)
     clear_cookie(request, response, GUEST_COOKIE)
+    clear_cookie(request, response, OWNER_ACCESS_COOKIE)
     return {"ok": True}
