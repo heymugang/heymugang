@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { OfficeIllustration, type SeatOnline } from "@/components/office-illustration";
 import { api } from "@/lib/api";
+import { openDirectByCharacter } from "@/lib/messenger-actions";
 import { onSeated, type OfficePresence } from "@/lib/office-presence";
 import { pixelFont } from "@/lib/pixel-font";
+import { useAuthStore } from "@/store/auth-store";
 
 // 백엔드가 poll_seconds 를 주기 전 첫 간격(초). 백엔드 POLL_SECONDS 와 같습니다.
 const DEFAULT_POLL_SECONDS = 15;
@@ -62,6 +64,8 @@ function useOfficePresence(): SeatOnline {
 /** 팀 페이지의 HEYMUGANG OFFICE: 동물 캐릭터 4마리와 황동 명패, 실시간 자리 상태 */
 export function TeamOffice() {
   const online = useOfficePresence();
+  // OWNER·ADMIN 은 캐릭터·명패를 눌러 팀 메신저 1:1 대화를 엽니다.
+  const isStaff = useAuthStore((state) => Boolean(state.user?.is_admin && !state.user.must_change_password));
   return (
     <section aria-labelledby="team-office-title" className="w-full">
       <div className="mb-4 flex items-center gap-3">
@@ -74,7 +78,7 @@ export function TeamOffice() {
         </h2>
         <span aria-hidden="true" className="h-px flex-1 bg-violet-500/30" />
       </div>
-      <OfficeIllustration online={online} />
+      <OfficeIllustration online={online} onOpenChat={isStaff ? (character) => void openDirectByCharacter(character) : undefined} />
     </section>
   );
 }
