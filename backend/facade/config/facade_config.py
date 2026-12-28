@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +24,10 @@ def refresh_env(*, force: bool = False):
 
 
 refresh_env(force=True)
+
+# 통신 라이브러리는 요청 주소(인증키·조회 값 포함)를 INFO/DEBUG 로 그대로 기록합니다. 경고와 오류만 남깁니다.
+for _name in ("httpx", "httpcore", "urllib3"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 FRONTEND_ORIGINS = [
     origin.strip().rstrip("/")

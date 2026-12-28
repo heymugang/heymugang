@@ -59,7 +59,7 @@ class SajuService:
             logger.warning(
                 "KASI error: code=%s msg=%s",
                 header.get("resultCode"),
-                header.get("resultMsg"),
+                str(header.get("resultMsg")).replace(api_key, "[key]"),
             )
             raise HTTPException(502, "음양력 정보를 조회하지 못했습니다.")
 

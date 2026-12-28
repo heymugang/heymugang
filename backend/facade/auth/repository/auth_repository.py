@@ -46,7 +46,8 @@ class AuthRepository:
                     headers=headers, json=body,
                 )
         except httpx.RequestError as error:
-            raise HTTPException(502, "인증 서버에 연결할 수 없습니다.") from error
+            logger.warning("auth request failed: %s", type(error).__name__)
+            raise HTTPException(502, "인증 서버에 연결할 수 없습니다.") from None
         if result.status_code == 429:
             raise HTTPException(429, "잠시 후 다시 시도해 주세요.")
         if result.status_code >= 500:
