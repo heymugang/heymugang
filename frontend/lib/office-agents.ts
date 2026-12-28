@@ -81,6 +81,17 @@ export const OFFICE_AGENTS: OfficeAgent[] = [
     is_mock: true,
   },
   {
+    id: "zero_trust",
+    name: "Zero Trust",
+    role: "제로 트러스트 보안 담당",
+    summary: "접근 권한 검증, 보안 정책 관리, 비정상 접근 감시",
+    status: "working",
+    current_task: "접근 권한 검증 기준 점검",
+    responsibilities: ["접근 권한 검증", "보안 정책 관리", "비정상 접근 감시"],
+    skills: ["Zero Trust", "접근 제어", "보안 모니터링"],
+    is_mock: true,
+  },
+  {
     id: "saju",
     name: "만수도령",
     role: "사주풀이 전문가",

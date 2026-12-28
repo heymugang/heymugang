@@ -180,6 +180,26 @@ const DEVOPS = human(
   { h: "#3a3a63", g: "#241c33", c: "#a9c3ea", C: "#86a3cf" },
 );
 
+// 은빛 단발머리와 검은 옷
+const ZERO_TRUST = human(
+  [
+    "................",
+    "....hhhhhhhh....",
+    "...haaahhhhhh...",
+    "..haahhhhhHhhh..",
+    ".hhhhhhhhHshhhh.",
+    ".hhhhhhHsssshhh.",
+    ".hh..........hh.",
+    ".hh..........hh.",
+    ".hh..........hh.",
+    ".hH..........Hh.",
+    "..H..........H..",
+    "................",
+    ".....ccSScc.....",
+  ],
+  { h: "#c3cad8", H: "#8f98ad", a: "#eef2f8", c: "#2b2833", C: "#4d4a5c" },
+);
+
 // CEO 만수: 하얀 털, 쫑긋한 두 귀, 검은 눈·코, 보라색 목걸이(금색 이름표)
 const CEO_MANSU: Sprite = {
   rows: [
@@ -257,6 +277,7 @@ export const AGENT_SPRITES: Record<AgentId, Sprite> = {
   operator: OPERATOR,
   publisher: PUBLISHER,
   devops: DEVOPS,
+  zero_trust: ZERO_TRUST,
   saju: MANSU_DORYEONG,
   ceo_mansu: CEO_MANSU,
 };

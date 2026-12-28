@@ -10,6 +10,7 @@ export type AgentId =
   | "operator"
   | "publisher"
   | "devops"
+  | "zero_trust"
   | "saju"
   | "ceo_mansu";
 
