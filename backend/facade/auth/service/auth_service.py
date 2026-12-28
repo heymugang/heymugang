@@ -1,12 +1,15 @@
+import base64
+import binascii
 import hashlib
 import hmac
+import json
 import logging
 import os
 import re
 import secrets
 import time
 from collections.abc import Mapping
-from typing import get_args
+from typing import Any, get_args
 
 from fastapi import HTTPException
 
@@ -90,6 +93,30 @@ class AuthService:
         """활동 기록(resolve_actor)과 같은 회원 가명. 비밀키가 없으면 None(활동 기록도 남지 않는 상태)."""
         return self.pseudonym("m", user_id) if self._secret() else None
 
+    @staticmethod
+    def token_claims(token: str) -> dict[str, Any]:
+        """JWT 의 내용만 읽습니다(서명은 확인하지 않음). 발급처에서 직접 받았거나 Supabase 가 검증한 토큰에만 씁니다."""
+        parts = token.split(".")
+        if len(parts) != 3:
+            return {}
+        try:
+            payload = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+        except (binascii.Error, ValueError):
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    async def _session_member(self, access_token: str, user: dict) -> MemberIdentity | None:
+        """Supabase 가 검증한 세션의 회원. OWNER·ADMIN 의 Google 세션은 인정하지 않습니다.
+
+        이 백엔드를 거치지 않고 Supabase 에서 직접 받은 Google 세션도 여기서 막습니다(관리자는 이메일 로그인만 사용).
+        """
+        member = await self.resolve_member(user)
+        if member and member.role in STAFF_ROLES:
+            methods = self.token_claims(access_token).get("amr") or []
+            if any(isinstance(entry, dict) and entry.get("method") == "oauth" for entry in methods):
+                return None
+        return member
+
     async def authenticate(self, access_token: str | None) -> MemberIdentity:
         """회원 전용·관리자 API 의 입구 검사: 토큰 서명·만료(Supabase 검증) + 로그인 허용 목록."""
         if not access_token:
@@ -99,7 +126,7 @@ class AuthService:
         result = await self.repository.auth_api("GET", "user", token=access_token)
         if not result.is_success:
             raise HTTPException(401, "다시 로그인해 주세요.")
-        member = await self.resolve_member(result.json())
+        member = await self._session_member(access_token, result.json())
         if not member:
             # 기존 세션이 남아 있어도 허용 목록에서 빠졌으면 바로 막습니다.
             raise HTTPException(401, "다시 로그인해 주세요.")
@@ -240,7 +267,7 @@ class AuthService:
         if self.is_valid_access_token(access_token):
             result = await self.repository.auth_api("GET", "user", token=access_token)
             if result.is_success:
-                member = await self.resolve_member(result.json())
+                member = await self._session_member(access_token, result.json())
                 if member:
                     return self.member_result(member)
         if self.verify_guest_token(guest_cookie):

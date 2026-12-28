@@ -22,7 +22,18 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
 
-# POST /login, POST /auth/password, GET /me 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 MeResponse 와 같아야 합니다.
+# POST /auth/google/start 응답 스키마: 브라우저가 이동할 Google 로그인 주소
+class GoogleLoginStart(BaseModel):
+    authorization_url: str
+
+
+# POST /auth/google/callback 요청 스키마: Google 이 /auth/callback 주소에 붙여 준 값
+class GoogleCallback(BaseModel):
+    code: str = Field(min_length=1, max_length=2048)
+    state: str = Field(min_length=1, max_length=128)
+
+
+# POST /login, POST /auth/google/callback, POST /auth/password, GET /me 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 MeResponse 와 같아야 합니다.
 class SessionResult(BaseModel):
     email: str | None
     display_name: str

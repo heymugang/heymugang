@@ -13,6 +13,7 @@ logger = logging.getLogger("uvicorn.error")
 # Facade 자체 API → (서비스, 활동 유형). Spoke 기능 API 는 Hub 가 알려 줍니다(spoke_activities).
 FACADE_ACTIVITIES: dict[tuple[str, str], tuple[ServiceName, ActivityType]] = {
     ("POST", "/login"): ("auth", "login"),
+    ("POST", "/auth/google/callback"): ("auth", "login"),
     ("POST", "/signup"): ("auth", "signup"),
     ("POST", "/logout"): ("auth", "logout"),
     ("POST", "/auth/guest"): ("auth", "guest_start"),
@@ -27,6 +28,7 @@ PAGE_SERVICES: dict[str, ServiceName] = {
     "chat": "chat",
     "feature": "feature",
     "login": "auth",
+    "auth": "auth",
     "admin": "admin",
 }
 

@@ -13,6 +13,7 @@ from ...config.facade_config import refresh_env
 PROFILE_TABLE = "member_profiles"
 PROFILE_COLUMNS = "user_id,role,display_name,login_allowed,character_key,must_change_password"
 TIMEOUT_SECONDS = 5
+USERS_PER_PAGE = 200
 MISSING_FUNCTION_CODE = "PGRST202"
 
 logger = logging.getLogger("uvicorn.error")
@@ -70,6 +71,21 @@ class AccessRepository:
         )
         rows = result.json()
         return rows[0] if isinstance(rows, list) and rows else None
+
+    async def find_user_by_email(self, email: str) -> dict[str, Any] | None:
+        """이메일이 정확히 같은 Supabase Auth 계정(대소문자 무시). 조회만 하고 계정을 만들지 않습니다."""
+        page = 1
+        while True:
+            result = await self._request(
+                "GET", "auth/v1/admin/users", params={"page": page, "per_page": USERS_PER_PAGE}
+            )
+            users = result.json().get("users") or []
+            for user in users:
+                if str(user.get("email") or "").lower() == email:
+                    return user
+            if len(users) < USERS_PER_PAGE:
+                return None
+            page += 1
 
     # ---------- 로그인 시도 제한: begin → (틀리면) fail / (맞으면) release ----------
 
