@@ -27,8 +27,16 @@ class AuthRepository:
     def __init__(self):
         pass
 
-    async def auth_api(self, method: str, path: str, *, token=None, body=None) -> httpx.Response:
-        """Supabase Auth API 를 호출합니다(backend/main.py 의 auth_request 를 그대로 옮김)."""
+    async def auth_api(
+        self, method: str, path: str, *, token=None, body=None, client: httpx.AsyncClient | None = None
+    ) -> httpx.Response:
+        """Supabase Auth API 를 호출합니다(backend/main.py 의 auth_request 를 그대로 옮김).
+
+        client: 여러 요청을 한 연결로 보내야 할 때만 넘깁니다(닫는 것은 넘긴 쪽이 합니다).
+        """
+        if client is None:
+            async with httpx.AsyncClient(timeout=10) as new_client:
+                return await self.auth_api(method, path, token=token, body=body, client=new_client)
         refresh_env()
         url = os.getenv("SUPABASE_URL")
         key = os.getenv("SUPABASE_PUBLISHABLE_KEY") or os.getenv("SUPABASE_ANON_KEY")
@@ -40,11 +48,10 @@ class AuthRepository:
             headers["Authorization"] = f"Bearer {token}"
 
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                result = await client.request(
-                    method, f"{url.rstrip('/')}/auth/v1/{path}",
-                    headers=headers, json=body,
-                )
+            result = await client.request(
+                method, f"{url.rstrip('/')}/auth/v1/{path}",
+                headers=headers, json=body,
+            )
         except httpx.RequestError as error:
             logger.warning("auth request failed: %s", type(error).__name__)
             raise HTTPException(502, "인증 서버에 연결할 수 없습니다.") from None

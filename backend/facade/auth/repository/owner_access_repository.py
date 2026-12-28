@@ -2,13 +2,16 @@ import logging
 import os
 import re
 from dataclasses import dataclass
+from typing import get_args
 
 import httpx
 from fastapi import HTTPException
 
 from ...config.facade_config import refresh_env
+from ..model.auth_model import OwnerAccessMethod
 
 ENABLED_ENV = "OWNER_ACCESS_ENABLED"
+METHOD_ENV = "OWNER_ACCESS_METHOD"
 EMAIL_ENV = "OWNER_ACCESS_EMAIL"
 TEAM_DOMAIN_ENV = "CF_ACCESS_TEAM_DOMAIN"
 CLIENT_ID_ENV = "CF_ACCESS_CLIENT_ID"
@@ -41,6 +44,16 @@ class OwnerAccessRepository:
         """비어 있거나 false 일 때만 꺼집니다. 오타 같은 다른 값은 보호가 풀리지 않도록 켜진 것으로 봅니다."""
         refresh_env()
         return os.getenv(ENABLED_ENV, "").strip().lower() not in ("", "false")
+
+    @staticmethod
+    def method() -> OwnerAccessMethod:
+        """추가 인증 방식. 비어 있으면 기존 Cloudflare 입니다. 모르는 값이면 보호를 풀지 않고 거부합니다."""
+        refresh_env()
+        value = os.getenv(METHOD_ENV, "").strip().lower() or "cloudflare"
+        if value not in get_args(OwnerAccessMethod):
+            logger.error("owner access is misconfigured: %s", METHOD_ENV)
+            raise HTTPException(503, "최고관리자 추가 인증 설정이 올바르지 않습니다. 복구 절차를 확인해 주세요.")
+        return value
 
     @staticmethod
     def settings() -> OwnerAccessSettings:

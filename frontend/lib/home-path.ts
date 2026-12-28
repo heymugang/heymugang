@@ -2,6 +2,8 @@ import type { UserRole } from "@/store/auth-store";
 
 /** OWNER 전용 관리자 페이지 */
 export const OWNER_ADMIN_PATH = "/admin/owner";
+/** OWNER 의 Google OTP 등록·재설정 */
+export const OWNER_OTP_PATH = "/admin/owner-otp";
 /** 팀(ADMIN) 공용 관리자 페이지. OWNER 도 방문할 수 있습니다. */
 export const TEAM_ADMIN_PATH = "/admin";
 
