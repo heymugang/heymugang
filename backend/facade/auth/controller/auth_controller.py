@@ -4,6 +4,8 @@ from ...config.facade_config import ACCESS_COOKIE
 from ...security.security_guard import authenticated_member, require_frontend
 from ..model.auth_model import (
     Credentials,
+    GoogleCallback,
+    GoogleLoginStart,
     GuestSessionResult,
     MemberIdentity,
     PasswordChange,
@@ -11,6 +13,7 @@ from ..model.auth_model import (
     SignupResult,
 )
 from ..service.auth_service import GUEST_COOKIE, GUEST_SESSION_SECONDS, AuthService
+from ..service.google_login_service import OAUTH_COOKIE, OAUTH_SESSION_SECONDS, GoogleLoginService
 
 # Facade 인증 API. Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답(쿠키 포함) 반환만 합니다.
 # 경로·의존성은 backend/main.py 에 있던 것과 같습니다.
@@ -47,6 +50,28 @@ async def start_guest(request: Request, response: Response) -> GuestSessionResul
     # 활동 기록 미들웨어가 이 요청을 게스트 시작으로 기록할 수 있게 넘깁니다(응답에는 포함하지 않음).
     request.state.activity_guest_token = guest_token
     return GuestSessionResult(role="guest")
+
+
+# 멤버십 Google 로그인: FacadeGateway 가 require_frontend 를 붙여 등록하므로 Origin 은 허용 목록의 값입니다.
+@router.post("/google/start")
+async def start_google_login(request: Request, response: Response) -> GoogleLoginStart:
+    authorization_url, cookie = GoogleLoginService().start(request.headers["origin"])
+    response.set_cookie(
+        OAUTH_COOKIE, cookie, httponly=True, samesite="lax", secure=is_https(request), max_age=OAUTH_SESSION_SECONDS,
+    )
+    return GoogleLoginStart(authorization_url=authorization_url)
+
+
+@router.post("/google/callback")
+async def finish_google_login(data: GoogleCallback, request: Request, response: Response) -> SessionResult:
+    session, member = await GoogleLoginService().finish(
+        data, request.cookies.get(OAUTH_COOKIE), request.headers["origin"]
+    )
+    set_session_cookie(request, response, session)
+    clear_cookie(request, response, OAUTH_COOKIE)
+    clear_cookie(request, response, GUEST_COOKIE)
+    request.state.activity_member_id = member.user_id
+    return SessionResult(**AuthService.member_result(member))
 
 
 @session_router.post("/login", dependencies=[Depends(require_frontend)])

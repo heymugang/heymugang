@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -32,6 +34,7 @@ class FakeSupabase:
         user_id = str(uuid.uuid4())
         self.users[user_id] = {
             "id": user_id, "email": email, "password": password,
+            "email_confirmed_at": "2026-12-22T15:38:26+00:00",
             "created_at": "2026-12-22T15:38:26+00:00", "last_sign_in_at": None,
         }
         return user_id
@@ -96,6 +99,20 @@ class FakeSupabase:
 
     def _auth(self, method: str, path: str, request: httpx.Request, body: dict[str, Any]) -> httpx.Response:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if path == "token" and request.url.params.get("grant_type") == "id_token":
+            # 실제 Supabase 처럼 같은 이메일이 없으면 계정을 만듭니다(백엔드가 미리 막는지 확인하기 위함).
+            payload = body["id_token"].split(".")[1]
+            claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+            if claims["nonce"] != hashlib.sha256(body["nonce"].encode()).hexdigest():
+                return httpx.Response(400, json={"error_code": "bad_jwt"})
+            email = claims["email"].lower()
+            user_id = next((key for key, user in self.users.items() if user["email"] == email), None)
+            user_id = user_id or self.add_user(email, uuid.uuid4().hex)
+            token = uuid.uuid4().hex
+            self.sessions[token] = user_id
+            return httpx.Response(
+                200, json={"access_token": token, "expires_in": 3600, "user": self._public(self.users[user_id])}
+            )
         if path == "token":
             for user in self.users.values():
                 if user["email"] == body["email"] and user["password"] == body["password"]:
