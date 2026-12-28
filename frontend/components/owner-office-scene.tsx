@@ -15,7 +15,7 @@ type Area = { left: number; top: number; width: number; height: number };
 const CEO_DESK: Area = { left: 668, top: 658, width: 332, height: 156 };
 const SAJU_ROOM: Area = { left: 1268, top: 198, width: 335, height: 370 };
 
-// 아래 줄(VACANT 3자리, top 약 500px)은 클릭 영역을 두지 않습니다.
+// 아래 줄의 VACANT 2자리(top 약 500px)는 클릭 영역을 두지 않습니다.
 const AGENT_AREAS: { id: AgentId; area: Area }[] = [
   { id: "architect", area: { left: 70, top: 200, width: 320, height: 365 } },
   { id: "gamer", area: { left: 515, top: 207, width: 185, height: 144 } },
@@ -24,6 +24,7 @@ const AGENT_AREAS: { id: AgentId; area: Area }[] = [
   { id: "operator", area: { left: 515, top: 354, width: 185, height: 138 } },
   { id: "publisher", area: { left: 738, top: 354, width: 185, height: 138 } },
   { id: "devops", area: { left: 958, top: 354, width: 185, height: 138 } },
+  { id: "zero_trust", area: { left: 515, top: 493, width: 185, height: 126 } },
 ];
 
 function areaStyle(area: Area): CSSProperties {
@@ -50,7 +51,7 @@ export function OwnerOfficeScene({ unreadCount, onMailboxClick, onSajuClick, onA
     <div className="relative h-full w-full">
       <Image
         src={ownerOffice}
-        alt="보라색 픽셀 아트 사무실. 왼쪽은 Architect 사무실, 가운데는 에이전트 책상 6자리와 공석 3자리, 오른쪽은 만수도령의 사주방, 아래 입구는 CEO 만수의 안내 데스크입니다."
+        alt="보라색 픽셀 아트 사무실. 왼쪽은 Architect 사무실, 가운데는 에이전트 책상 7자리와 공석 2자리, 오른쪽은 만수도령의 사주방, 아래 입구는 CEO 만수의 안내 데스크입니다."
         sizes="(min-width: 1152px) 1152px, 100vw"
         priority
         className="block h-full w-full"
