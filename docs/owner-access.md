@@ -7,6 +7,8 @@
 - DNS 변경과 Cloudflare 프록시는 필요 없습니다. 백엔드가 요청마다 확인하므로 어떤 도메인으로 호출해도 같은 검사를 받습니다.
 - 기본값은 **꺼짐**입니다. `OWNER_ACCESS_ENABLED=true`로 바꾸기 전까지 기존과 똑같이 동작합니다.
 
+> Google OTP 방식으로 바꾸는 방법은 [owner-totp.md](owner-totp.md)에 있습니다. `OWNER_ACCESS_METHOD`가 비어 있거나 `cloudflare`일 때 이 문서의 방식이 쓰입니다.
+
 ## 백엔드 환경 변수
 
 | 이름 | 값 |

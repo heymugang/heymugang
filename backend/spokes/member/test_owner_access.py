@@ -95,7 +95,7 @@ def cloudflare(supabase, monkeypatch):  # noqa: F811
 
 @pytest.fixture(autouse=True)
 def clean_environment(monkeypatch):
-    for name in ("OWNER_ACCESS_ENABLED", "OWNER_ACCESS_EMAIL", "CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_CLIENT_ID",
+    for name in ("OWNER_ACCESS_ENABLED", "OWNER_ACCESS_METHOD", "OWNER_ACCESS_EMAIL", "CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_CLIENT_ID",
                  "CF_ACCESS_CLIENT_SECRET"):
         monkeypatch.delenv(name, raising=False)
 
@@ -136,7 +136,9 @@ def test_disabled_keeps_existing_owner_access(supabase, monkeypatch, value):  # 
         monkeypatch.setenv("OWNER_ACCESS_ENABLED", value)
     client = login(EMAILS["owner"])
     assert 403 not in owner_codes(client) and client.get("/admin/members").status_code == 200
-    assert client.get("/auth/owner-access").json() == {"required": False, "expires_in": 0}
+    assert client.get("/auth/owner-access").json() == {
+        "required": False, "expires_in": 0, "method": "cloudflare", "totp_registered": False,
+    }
     assert client.post("/auth/owner-access/start", json={"return_to": "owner"}).status_code == 409
     body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
     assert client.post("/auth/password", json=body).status_code == 200
@@ -155,7 +157,9 @@ def test_every_owner_route_is_blocked_until_verified(supabase, cloudflare):  # n
     assert len(routes) >= 15
     for method, path in routes:
         assert client.request(method, path, json={} if method == "POST" else None).status_code == 403, path
-    assert client.get("/auth/owner-access").json() == {"required": True, "expires_in": 0}
+    assert client.get("/auth/owner-access").json() == {
+        "required": True, "expires_in": 0, "method": "cloudflare", "totp_registered": False,
+    }
 
     result = verify(cloudflare, client)
     assert result.status_code == 200 and result.json() == {"return_path": "/admin/owner"}

@@ -87,6 +87,18 @@ class AccessRepository:
                 return None
             page += 1
 
+    # ---------- OWNER 의 Google OTP(Supabase Auth Admin API) ----------
+
+    async def find_auth_user(self, user_id: str) -> dict[str, Any]:
+        """계정의 app_metadata 와 등록된 OTP 목록(factors). OTP 비밀키는 Supabase 가 응답에 넣지 않습니다."""
+        return (await self._request("GET", f"auth/v1/admin/users/{user_id}")).json()
+
+    async def update_auth_user(self, user_id: str, changes: dict[str, Any]) -> None:
+        await self._request("PUT", f"auth/v1/admin/users/{user_id}", json=changes)
+
+    async def delete_factor(self, user_id: str, factor_id: str) -> None:
+        await self._request("DELETE", f"auth/v1/admin/users/{user_id}/factors/{factor_id}")
+
     # ---------- 로그인 시도 제한: begin → (틀리면) fail / (맞으면) release ----------
 
     async def begin_attempt(

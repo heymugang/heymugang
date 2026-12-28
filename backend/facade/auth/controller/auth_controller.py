@@ -13,6 +13,10 @@ from ..model.auth_model import (
     OwnerAccessStart,
     OwnerAccessStartResult,
     OwnerAccessStatus,
+    OwnerTotpCode,
+    OwnerTotpResult,
+    OwnerTotpSetup,
+    OwnerTotpSetupResult,
     PasswordChange,
     SessionResult,
     SignupResult,
@@ -26,6 +30,7 @@ from ..service.owner_access_service import (
     OWNER_OAUTH_SECONDS,
     OwnerAccessService,
 )
+from ..service.owner_totp_service import OWNER_TOTP_COOKIE, OWNER_TOTP_SETUP_SECONDS, OwnerTotpService
 
 # Facade 인증 API. Router 는 요청 수신, Pydantic 입력 검증, Service 호출, 응답(쿠키 포함) 반환만 합니다.
 # 경로·의존성은 backend/main.py 에 있던 것과 같습니다.
@@ -46,6 +51,10 @@ def set_session_cookie(request: Request, response: Response, session: dict):
         ACCESS_COOKIE, session["access_token"], httponly=True, samesite="lax", secure=is_https(request),
         max_age=session.get("expires_in", 3600),
     )
+
+
+def request_ip(request: Request) -> str:
+    return AuthService.client_ip(request.headers, request.client.host if request.client else "")
 
 
 def clear_cookie(request: Request, response: Response, name: str):
@@ -124,6 +133,46 @@ async def finish_owner_access(
     return result
 
 
+# OWNER 의 Google OTP(Supabase TOTP). 확인을 마치면 Supabase 가 새로 준 세션으로 로그인 쿠키를 바꿉니다.
+@router.post("/owner-totp/verify")
+async def verify_owner_totp(
+    data: OwnerTotpCode, request: Request, response: Response, member: MemberIdentity = Depends(owner_login)
+) -> OwnerAccessStatus:
+    session = await OwnerTotpService().verify(member, request.cookies[ACCESS_COOKIE], data, request_ip(request))
+    set_session_cookie(request, response, session)
+    return OwnerAccessService().status(member, session["access_token"], None)
+
+
+@router.post("/owner-totp/setup")
+async def start_owner_totp_setup(
+    data: OwnerTotpSetup, request: Request, response: Response, member: MemberIdentity = Depends(owner_login)
+) -> OwnerTotpSetupResult:
+    session, cookie, result = await OwnerTotpService().setup(
+        member, request.cookies[ACCESS_COOKIE], data, request_ip(request)
+    )
+    if session:
+        set_session_cookie(request, response, session)
+    response.set_cookie(
+        OWNER_TOTP_COOKIE, cookie, httponly=True, samesite="lax", secure=is_https(request),
+        max_age=OWNER_TOTP_SETUP_SECONDS,
+    )
+    # OTP 비밀키가 브라우저나 중간 캐시에 남지 않게 합니다.
+    response.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@router.post("/owner-totp/confirm")
+async def confirm_owner_totp_setup(
+    data: OwnerTotpCode, request: Request, response: Response, member: MemberIdentity = Depends(owner_login)
+) -> OwnerTotpResult:
+    session = await OwnerTotpService().confirm(
+        member, request.cookies[ACCESS_COOKIE], data, request.cookies.get(OWNER_TOTP_COOKIE), request_ip(request)
+    )
+    set_session_cookie(request, response, session)
+    clear_cookie(request, response, OWNER_TOTP_COOKIE)
+    return OwnerTotpResult(totp_registered=True)
+
+
 @session_router.post("/login", dependencies=[Depends(require_frontend)])
 async def login(data: Credentials, request: Request, response: Response) -> SessionResult:
     service = AuthService()
@@ -169,4 +218,5 @@ async def logout(request: Request, response: Response, naebiseo_access: str | No
     clear_cookie(request, response, ACCESS_COOKIE)
     clear_cookie(request, response, GUEST_COOKIE)
     clear_cookie(request, response, OWNER_ACCESS_COOKIE)
+    clear_cookie(request, response, OWNER_TOTP_COOKIE)
     return {"ok": True}

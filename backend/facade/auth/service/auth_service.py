@@ -17,6 +17,7 @@ from ...config.facade_config import ACCESS_COOKIE, refresh_env
 from ..model.auth_model import ActorIdentity, CharacterKey, Credentials, MemberIdentity, PasswordChange
 from ..repository.access_repository import AccessRepository
 from ..repository.auth_repository import AuthRepository
+from ..repository.owner_totp_repository import METADATA_KEY
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -79,6 +80,11 @@ class AuthService:
         if not profile or profile.get("login_allowed") is not True or profile.get("role") not in MEMBER_ROLES:
             return None
         character_key = profile.get("character_key")
+        verified = [
+            factor.get("id") for factor in user.get("factors") or [] if factor.get("status") == "verified"
+        ]
+        # app_metadata 는 service_role 만 바꿀 수 있습니다(OwnerTotpService.confirm 이 기록).
+        approved = ((user.get("app_metadata") or {}).get(METADATA_KEY) or {}).get("factor_id")
         return MemberIdentity(
             user_id=user_id,
             email=str(user.get("email") or ""),
@@ -87,6 +93,8 @@ class AuthService:
             character_key=character_key if character_key in get_args(CharacterKey) else None,
             must_change_password=profile.get("must_change_password") is not False,
             activity_key=self.member_activity_key(user_id),
+            mfa_enabled=bool(verified),
+            totp_factor_id=approved if approved and verified == [approved] else None,
         )
 
     def member_activity_key(self, user_id: str) -> str | None:
@@ -221,6 +229,8 @@ class AuthService:
             email, data.current_password, client_ip, 400, "현재 비밀번호를 확인해 주세요."
         )
         await self.access_repository.release_attempt(*self._attempt_keys(email, client_ip), clear_account=True)
+        if member.mfa_enabled:
+            return await self._change_mfa_password(member, email, data.new_password)
         token = session["access_token"]
         # current_password: Supabase 의 '변경 시 현재 비밀번호 요구' 설정이 켜져 있어도 동작하도록 함께 보냅니다.
         result = await self.repository.auth_api(
@@ -236,6 +246,22 @@ class AuthService:
             # 비밀번호는 이미 바뀌었으므로 요청은 성공으로 끝냅니다.
             logger.warning("other sessions revoke failed: status=%s", error.status_code)
         return session, member.model_copy(update={"must_change_password": False})
+
+    async def _change_mfa_password(
+        self, member: MemberIdentity, email: str, new_password: str
+    ) -> tuple[dict, MemberIdentity]:
+        """OTP 를 등록한 회원: Supabase 는 aal2 세션에서만 본인 변경을 받는데, 방금 받은 세션은 aal1 입니다.
+
+        현재 비밀번호와 추가 인증은 이미 확인했으므로 Admin API 로 바꿉니다(Supabase 가 모든 세션을 함께 폐기).
+        """
+        await self.access_repository.update_auth_user(member.user_id, {"password": new_password})
+        await self.access_repository.complete_password_change(member.user_id)
+        result = await self.repository.auth_api(
+            "POST", "token?grant_type=password", body={"email": email, "password": new_password}
+        )
+        if not result.is_success:
+            raise HTTPException(401, "비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.")
+        return result.json(), member.model_copy(update={"must_change_password": False})
 
     async def _revoke_session(self, access_token: str | None) -> None:
         if access_token:

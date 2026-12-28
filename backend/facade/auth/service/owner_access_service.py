@@ -19,6 +19,7 @@ from ..model.auth_model import (
 )
 from ..repository.owner_access_repository import OwnerAccessRepository, OwnerAccessSettings
 from .auth_service import ROLE_OWNER, AuthService
+from .owner_totp_service import OwnerTotpService
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -45,7 +46,8 @@ TOKEN_ERROR_REASONS: tuple[tuple[type[jwt.PyJWTError], str], ...] = (
     (jwt.MissingRequiredClaimError, "token_claims"),
 )
 FAILED_MESSAGE = "Cloudflare 추가 인증에 실패했습니다. 다시 시도해 주세요."
-REQUIRED_MESSAGE = "Cloudflare 추가 인증이 필요합니다. 최고관리자 페이지를 새로고침해 인증해 주세요."
+REQUIRED_MESSAGE = "최고관리자 추가 인증이 필요합니다. 최고관리자 페이지를 새로고침해 인증해 주세요."
+NOT_USED_MESSAGE = "Cloudflare 추가 인증을 사용하지 않는 상태입니다."
 
 
 class OwnerAccessRejected(HTTPException):
@@ -57,7 +59,7 @@ class OwnerAccessRejected(HTTPException):
 
 
 class OwnerAccessService:
-    """Use case: OWNER 전용 2차 인증(Cloudflare Access, Authorization Code + PKCE).
+    """Use case: OWNER 전용 2차 인증. 방식(OWNER_ACCESS_METHOD)에 따라 Cloudflare Access 또는 Google OTP 를 확인합니다.
 
     - 기존 OWNER 로그인을 대신하지 않습니다. OWNER 로 로그인한 요청에만 추가로 요구합니다.
     - 인증 결과는 OWNER 의 UUID 와 지금 로그인한 세션에 묶습니다. 다른 계정이나 다른 로그인에서는 쓸 수 없습니다.
@@ -79,6 +81,9 @@ class OwnerAccessService:
         return f"{expires_at}.{self.auth._sign('owner-access:' + '|'.join(parts))}"
 
     def _remaining_seconds(self, member: MemberIdentity, access_token: str, cookie: str | None) -> int:
+        """지금 고른 방식의 인증만 인정합니다. 다른 방식으로 받은 인증은 0 입니다."""
+        if self.repository.method() == "totp":
+            return OwnerTotpService(self.auth).remaining_seconds(member, access_token)
         expires_text = (cookie or "").split(".", 1)[0]
         if not cookie or not cookie.isascii() or not expires_text.isdigit() or len(expires_text) > 10:
             return 0
@@ -95,8 +100,18 @@ class OwnerAccessService:
 
     def status(self, member: MemberIdentity, access_token: str, cookie: str | None) -> OwnerAccessStatus:
         if not self.repository.enabled():
-            return OwnerAccessStatus(required=False, expires_in=0)
-        return OwnerAccessStatus(required=True, expires_in=self._remaining_seconds(member, access_token, cookie))
+            return OwnerAccessStatus(
+                required=False, expires_in=0, method="cloudflare", totp_registered=bool(member.totp_factor_id)
+            )
+        return OwnerAccessStatus(
+            required=True,
+            expires_in=self._remaining_seconds(member, access_token, cookie),
+            method=self.repository.method(),
+            totp_registered=bool(member.totp_factor_id),
+        )
+
+    def _uses_cloudflare(self) -> bool:
+        return self.repository.enabled() and self.repository.method() == "cloudflare"
 
     # ---------- 시작 ----------
 
@@ -108,8 +123,8 @@ class OwnerAccessService:
         self, member: MemberIdentity, access_token: str, return_to: OwnerAccessReturn, origin: str
     ) -> tuple[str, str]:
         """(Cloudflare 인증 주소, 브라우저 확인용 HttpOnly 쿠키 값). origin 은 require_frontend 가 허용한 값입니다."""
-        if not self.repository.enabled():
-            raise HTTPException(409, "Cloudflare 추가 인증을 사용하지 않는 상태입니다.")
+        if not self._uses_cloudflare():
+            raise HTTPException(409, NOT_USED_MESSAGE)
         settings = self.repository.settings()
         state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -146,8 +161,8 @@ class OwnerAccessService:
         self, member: MemberIdentity, access_token: str, data: OwnerAccessCallback, cookie: str | None, origin: str
     ) -> tuple[str, OwnerAccessResult]:
         nonce, verifier, return_to = self._read_state(member, access_token, cookie, data.state)
-        if not self.repository.enabled():
-            raise OwnerAccessRejected(409, "Cloudflare 추가 인증을 사용하지 않는 상태입니다.", "disabled")
+        if not self._uses_cloudflare():
+            raise OwnerAccessRejected(409, NOT_USED_MESSAGE, "disabled")
         settings = self.repository.settings()
         tokens = await self.repository.exchange_code(settings, data.code, verifier, f"{origin}{OWNER_CALLBACK_PATH}")
         id_token = (tokens or {}).get("id_token")

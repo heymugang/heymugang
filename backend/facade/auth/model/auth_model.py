@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # 접속자 신분: 비로그인 방문자 / 게스트 / 회원. DB 컬럼 activity_logs.actor_type 의 check 제약과 같아야 합니다.
 ActorType = Literal["visitor", "guest", "member"]
@@ -35,6 +35,8 @@ class GoogleCallback(BaseModel):
 
 # 추가 인증을 마친 뒤 돌아갈 화면: /admin/owner, /admin/saju, /account
 OwnerAccessReturn = Literal["owner", "saju", "account"]
+# 추가 인증 방식: Cloudflare Access 이메일 인증번호 / Google OTP(Supabase TOTP). 환경 변수 OWNER_ACCESS_METHOD 로 고릅니다.
+OwnerAccessMethod = Literal["cloudflare", "totp"]
 
 
 # GET /auth/owner-access 응답 스키마: 필드명이 frontend/lib/owner-access-types.ts 와 같아야 합니다.
@@ -43,6 +45,9 @@ class OwnerAccessStatus(BaseModel):
     required: bool
     # 남은 인증 시간(초). 0 이면 다시 인증해야 합니다.
     expires_in: int
+    method: OwnerAccessMethod
+    # true: 이 백엔드에서 등록을 마친 Google OTP 가 있음
+    totp_registered: bool
 
 
 # POST /auth/owner-access/start 요청·응답 스키마: 브라우저가 이동할 Cloudflare Access 주소
@@ -62,6 +67,34 @@ class OwnerAccessCallback(BaseModel):
 
 class OwnerAccessResult(BaseModel):
     return_path: str
+
+
+# POST /auth/owner-totp/verify(최고관리자 페이지 인증), /auth/owner-totp/confirm(새 OTP 등록 마무리) 요청 스키마
+class OwnerTotpCode(BaseModel):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+# POST /auth/owner-totp/setup 요청 스키마: 지금 쓰는 OTP 번호와 서버 설정 코드 중 하나만 보냅니다.
+class OwnerTotpSetup(BaseModel):
+    code: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
+    setup_code: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def exactly_one(self) -> Self:
+        if (self.code is None) == (self.setup_code is None):
+            raise ValueError("code 와 setup_code 중 하나만 필요합니다.")
+        return self
+
+
+# POST /auth/owner-totp/setup 응답 스키마: 등록할 때 한 번만 보여 주는 QR 코드(이미지 data URI)와 직접 입력용 키
+class OwnerTotpSetupResult(BaseModel):
+    qr_code: str
+    secret: str
+
+
+# POST /auth/owner-totp/confirm 응답 스키마
+class OwnerTotpResult(BaseModel):
+    totp_registered: Literal[True]
 
 
 # POST /login, POST /auth/google/callback, POST /auth/password, GET /me 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 MeResponse 와 같아야 합니다.
@@ -93,6 +126,10 @@ class MemberIdentity(BaseModel):
     # 이 회원의 활동 기록 가명(activity_logs.actor_key, m_ + HMAC 16자리). 비밀키가 없으면 None.
     # Spoke 가 '본인 이용 내역'만 조회할 수 있게 Facade 가 계산해 넘깁니다(비밀키는 넘기지 않음). API 응답으로 내보내지 않습니다.
     activity_key: str | None = None
+    # Supabase 에 확인된 추가 인증 수단(MFA)이 하나라도 있는지. Supabase 의 비밀번호 변경 조건이 달라집니다.
+    mfa_enabled: bool = False
+    # 백엔드가 승인한 Google OTP 의 ID. 승인하지 않은 수단이 섞여 있으면 None 입니다. API 응답으로 내보내지 않습니다.
+    totp_factor_id: str | None = None
 
 
 # POST /auth/guest 응답 스키마: 필드명이 frontend/store/auth-store.ts 의 타입과 같아야 합니다.

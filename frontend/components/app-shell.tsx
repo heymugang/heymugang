@@ -7,6 +7,7 @@ import { Navbar } from "@/components/navbar";
 import { PasswordChangeForm } from "@/components/password-change-form";
 import { useOfficeHeartbeat } from "@/hooks/use-office-heartbeat";
 import { api } from "@/lib/api";
+import { OWNER_OTP_PATH } from "@/lib/home-path";
 import { useAuthStore } from "@/store/auth-store";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -29,8 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // 초대 메일의 비밀번호 설정 화면은 로그인 상태와 관계없이 열립니다(로그인 전 회원이 쓰는 화면).
   const isSetPassword = pathname === "/set-password";
-  // 임시 비밀번호 상태의 OWNER 도 추가 인증을 마쳐야 비밀번호를 바꿀 수 있어, 인증을 마무리하는 화면은 가리지 않습니다.
-  const isOwnerCallback = pathname === "/auth/owner-callback";
+  // 임시 비밀번호 상태의 OWNER 도 추가 인증을 마쳐야 비밀번호를 바꿀 수 있어, 인증을 마무리·등록하는 화면은 가리지 않습니다.
+  const isOwnerVerification = pathname === "/auth/owner-callback" || pathname === OWNER_OTP_PATH;
   const checkingSession = user === undefined && pathname !== "/saju" && !isSetPassword;
 
   return (
@@ -47,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               로그인 상태 확인 중…
             </p>
           </div>
-        ) : user?.must_change_password && !isSetPassword && !isOwnerCallback ? (
+        ) : user?.must_change_password && !isSetPassword && !isOwnerVerification ? (
           <PasswordChangeForm forced />
         ) : (
           children

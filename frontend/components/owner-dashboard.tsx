@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { KeyRound, Users } from "lucide-react";
 import { AdminActivityLogs } from "@/components/admin-activity-logs";
 import { AdminHeader } from "@/components/admin-header";
 import { AdminStatsPanel } from "@/components/admin-stats-panel";
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/card";
 import { useAdminStats } from "@/hooks/use-admin-stats";
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
-import { TEAM_ADMIN_PATH } from "@/lib/home-path";
+import { OWNER_OTP_PATH, TEAM_ADMIN_PATH } from "@/lib/home-path";
 import type { AuthUser } from "@/store/auth-store";
 
 type AdminTab = "dashboard" | "activity" | "members" | "settings";
@@ -44,6 +44,12 @@ export function OwnerDashboard({ user }: { user: AuthUser }) {
           <Link href={TEAM_ADMIN_PATH}>
             <Users aria-hidden="true" />
             팀원용 관리자 페이지
+          </Link>
+        </Button>
+        <Button asChild variant="outline" className="shadow-none">
+          <Link href={OWNER_OTP_PATH}>
+            <KeyRound aria-hidden="true" />
+            Google OTP 관리
           </Link>
         </Button>
       </AdminHeader>
