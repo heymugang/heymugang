@@ -9,6 +9,7 @@ from ...config.facade_config import refresh_env
 from .access_repository import AccessRepository
 from .auth_repository import AuthRepository
 
+ENABLED_ENV = "OWNER_ACCESS_ENABLED"
 SETUP_CODE_ENV = "OWNER_TOTP_SETUP_CODE"
 # 짧은 코드는 추측할 수 있어 받지 않습니다.
 SETUP_CODE_MIN_LENGTH = 32
@@ -27,6 +28,12 @@ class OwnerTotpRepository:
     def __init__(self, auth: AuthRepository | None = None, access: AccessRepository | None = None):
         self.auth = auth or AuthRepository()
         self.access = access or AccessRepository()
+
+    @staticmethod
+    def enabled() -> bool:
+        """비어 있거나 false 일 때만 꺼집니다. 오타 같은 다른 값은 보호가 풀리지 않도록 켜진 것으로 봅니다."""
+        refresh_env()
+        return os.getenv(ENABLED_ENV, "").strip().lower() not in ("", "false")
 
     @staticmethod
     def setup_code() -> str | None:

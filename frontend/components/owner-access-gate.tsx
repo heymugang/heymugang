@@ -9,31 +9,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuthNavigation } from "@/hooks/use-auth-navigation";
 import { api, ApiError } from "@/lib/api";
 import { OWNER_OTP_PATH } from "@/lib/home-path";
-import type {
-  OwnerAccessReturn,
-  OwnerAccessStart,
-  OwnerAccessStartResult,
-  OwnerAccessStatus,
-} from "@/lib/owner-access-types";
+import type { OwnerAccessStatus } from "@/lib/owner-access-types";
 
 type GateState = "checking" | "locked" | "open" | "error";
 
-type OwnerAccessGateProps = {
-  /** 인증 뒤 돌아올 화면 */
-  returnTo: OwnerAccessReturn;
-  children: ReactNode;
-};
-
 /**
- * OWNER 전용 추가 인증(Cloudflare 이메일 인증번호 또는 Google OTP) 안내. 기능이 꺼져 있으면 children 을 그대로 보여 줍니다.
+ * OWNER 전용 추가 인증(Google OTP) 안내. 기능이 꺼져 있으면 children 을 그대로 보여 줍니다.
  * 화면 안내용이며, 실제 차단은 백엔드 require_owner 가 요청마다 합니다.
  */
-export function OwnerAccessGate({ returnTo, children }: OwnerAccessGateProps) {
+export function OwnerAccessGate({ children }: { children: ReactNode }) {
   const { unauthorized } = useAuthNavigation();
   const [state, setState] = useState<GateState>("checking");
   const [status, setStatus] = useState<OwnerAccessStatus | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -72,24 +60,6 @@ export function OwnerAccessGate({ returnTo, children }: OwnerAccessGateProps) {
     };
   }, [reloadKey, unauthorized, applyStatus]);
 
-  async function startVerification() {
-    if (pending) return;
-    setPending(true);
-    setError("");
-    try {
-      const body: OwnerAccessStart = { return_to: returnTo };
-      const { authorization_url } = await api<OwnerAccessStartResult>("/auth/owner-access/start", body);
-      window.location.assign(authorization_url);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        unauthorized();
-        return;
-      }
-      setError(err instanceof Error ? err.message : "추가 인증을 시작하지 못했습니다.");
-      setPending(false);
-    }
-  }
-
   function retry() {
     setError("");
     setState("checking");
@@ -97,8 +67,6 @@ export function OwnerAccessGate({ returnTo, children }: OwnerAccessGateProps) {
   }
 
   if (state === "open") return children;
-
-  const usesTotp = status?.method === "totp";
 
   return (
     <div className="flex flex-1 items-center justify-center bg-background p-6">
@@ -114,9 +82,9 @@ export function OwnerAccessGate({ returnTo, children }: OwnerAccessGateProps) {
               <h2>최고관리자 추가 인증</h2>
             </CardTitle>
             <CardDescription>
-              {!usesTotp
-                ? "Cloudflare에서 이메일로 받은 일회용 인증번호를 입력해 주세요. 인증은 1시간 동안 유지됩니다."
-                : status.totp_registered
+              {state === "error"
+                ? "인증 상태를 확인하지 못했습니다."
+                : status?.totp_registered
                   ? "Google Authenticator에 표시된 6자리 번호를 입력해 주세요. 인증은 1시간 동안 유지됩니다."
                   : "등록된 Google OTP가 없습니다. 먼저 인증 앱을 등록해 주세요."}
             </CardDescription>
@@ -131,15 +99,11 @@ export function OwnerAccessGate({ returnTo, children }: OwnerAccessGateProps) {
               <Button type="button" variant="outline" onClick={retry}>
                 다시 확인
               </Button>
-            ) : usesTotp && status.totp_registered ? (
+            ) : status?.totp_registered ? (
               <OwnerTotpForm onVerified={applyStatus} />
-            ) : usesTotp ? (
+            ) : (
               <Button asChild>
                 <Link href={OWNER_OTP_PATH}>Google OTP 등록</Link>
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => void startVerification()} disabled={pending}>
-                {pending ? "이동 중…" : "Cloudflare 인증"}
               </Button>
             )}
           </CardContent>

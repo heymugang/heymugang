@@ -12,17 +12,15 @@ import uuid
 import httpx
 import pytest
 
-from facade.auth.service.owner_access_service import OWNER_ACCESS_COOKIE
 from facade.auth.service.owner_totp_service import OWNER_TOTP_COOKIE
 from facade.config.facade_config import ACCESS_COOKIE
 from hub.spoke_registry import SpokeRegistry
 from spokes.member.test_member import (  # noqa: F401
     EMAILS, NEW_PASSWORD, PASSWORD, login, member_id, new_client, supabase,
 )
-from spokes.member.test_owner_access import (  # noqa: F401
-    OWNER_GETS, clean_environment, cloudflare, owner_codes, verify as verify_cloudflare,
-)
 
+OWNER_GETS = ["/admin/members", "/admin/activity-logs", "/admin/mailbox", "/admin/mailbox/unread-count",
+              "/admin/saju/requests"]
 SETUP_CODE = "local-setup-code-0123456789-abcdefghij"
 
 
@@ -155,14 +153,18 @@ def mfa(supabase, monkeypatch):  # noqa: F811
     fake = FakeMfa(supabase)
     monkeypatch.setattr(supabase, "handle", fake.handle)
     monkeypatch.setenv("OWNER_ACCESS_ENABLED", "true")
-    monkeypatch.setenv("OWNER_ACCESS_METHOD", "totp")
     monkeypatch.setenv("OWNER_TOTP_SETUP_CODE", SETUP_CODE)
     return fake
 
 
 @pytest.fixture(autouse=True)
-def clean_totp_environment(monkeypatch):
-    monkeypatch.delenv("OWNER_TOTP_SETUP_CODE", raising=False)
+def clean_environment(monkeypatch):
+    for name in ("OWNER_ACCESS_ENABLED", "OWNER_TOTP_SETUP_CODE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def owner_codes(client) -> list[int]:
+    return [client.get(path).status_code for path in OWNER_GETS]
 
 
 def post(client, action: str, **body) -> httpx.Response:
@@ -204,7 +206,7 @@ def direct_enroll(mfa, token: str) -> str:
 
 def test_register_then_verify_on_next_login(supabase, mfa):  # noqa: F811
     client = login(EMAILS["owner"])
-    assert status(client) == {"required": True, "expires_in": 0, "method": "totp", "totp_registered": False}
+    assert status(client) == {"required": True, "expires_in": 0, "totp_registered": False}
     assert owner_codes(client) == [403] * len(OWNER_GETS)
     assert post(client, "verify", code="123456").status_code == 409
 
@@ -222,7 +224,7 @@ def test_register_then_verify_on_next_login(supabase, mfa):  # noqa: F811
     secret = next(iter(mfa.factors.values()))["secret"]
     result = post(client, "verify", code=otp(secret))
     assert result.status_code == 200 and 3590 <= result.json()["expires_in"] <= 3600
-    assert result.json()["method"] == "totp" and result.json()["totp_registered"] is True
+    assert result.json()["required"] is True and result.json()["totp_registered"] is True
     assert client.get("/admin/members").status_code == 200 and 403 not in owner_codes(client)
     # 새 토큰은 HttpOnly 쿠키로만 내려갑니다.
     cookie = next(line for line in result.headers.get_list("set-cookie") if line.startswith(ACCESS_COOKIE))
@@ -232,17 +234,21 @@ def test_register_then_verify_on_next_login(supabase, mfa):  # noqa: F811
 def test_every_owner_route_is_blocked_until_verified(supabase, mfa):  # noqa: F811
     register(login(EMAILS["owner"]))
     client = login(EMAILS["owner"])
-    for entry in SpokeRegistry().entries():
-        for route in entry.router.routes if entry.access == "owner" else []:
-            path = route.path.replace("{", "").replace("}", "")
-            for method in route.methods:
-                assert client.request(method, path, json={} if method == "POST" else None).status_code == 403, path
+    routes = [
+        (method, route.path.replace("{", "").replace("}", ""))
+        for entry in SpokeRegistry().entries() if entry.access == "owner"
+        for route in entry.router.routes for method in route.methods
+    ]
+    assert len(routes) >= 15
+    for method, path in routes:
+        assert client.request(method, path, json={} if method == "POST" else None).status_code == 403, path
 
 
 @pytest.mark.parametrize("host", ["api.heymugang.com", "saju.heymugang.com", "heymugang-backend.vercel.app"])
 def test_every_domain_has_the_same_check(supabase, mfa, host):  # noqa: F811
     client = login(EMAILS["owner"])
-    assert client.get("/admin/members", headers={"Host": host}).status_code == 403
+    headers = {"Host": host, "Cf-Access-Jwt-Assertion": "forged", "Cf-Access-Authenticated-User-Email": EMAILS["owner"]}
+    assert client.get("/admin/members", headers=headers).status_code == 403
 
 
 @pytest.mark.parametrize("code", ["", "12345", "1234567", "12345a", "１２３４５６", None])
@@ -391,7 +397,8 @@ def test_unapproved_extra_factor_locks_owner_access(supabase, mfa):  # noqa: F81
 def test_forged_cookies_are_rejected(supabase, mfa):  # noqa: F811
     register(login(EMAILS["owner"]))
     client = login(EMAILS["owner"])
-    client.cookies.set(OWNER_ACCESS_COOKIE, f"{int(time.time()) + 3600}.{'0' * 64}")
+    # 없어진 Cloudflare 방식의 인증 쿠키도 통하지 않습니다.
+    client.cookies.set("naebiseo_owner_access", f"{int(time.time()) + 3600}.{'0' * 64}")
     assert client.get("/admin/members").status_code == 403
     head, body, _ = client.cookies[ACCESS_COOKIE].split(".")
     claims = json.loads(base64.urlsafe_b64decode(body + "=="))
@@ -401,7 +408,19 @@ def test_forged_cookies_are_rejected(supabase, mfa):  # noqa: F811
     assert client.get("/admin/members").status_code == 401
 
 
+def test_verification_only_works_in_the_same_login(supabase, mfa):  # noqa: F811
+    client = login(EMAILS["owner"])
+    register(client)
+    assert client.get("/admin/members").status_code == 200
+    assert login(EMAILS["owner"]).get("/admin/members").status_code == 403
+    token = client.cookies[ACCESS_COOKIE]
+    assert client.post("/logout", json={}).status_code == 200 and ACCESS_COOKIE not in client.cookies
+    client.cookies.set(ACCESS_COOKIE, token)
+    assert client.get("/admin/members").status_code == 401
+
+
 def test_origin_and_login_are_required(supabase, mfa):  # noqa: F811
+    assert new_client().get("/auth/owner-access").status_code == 401
     for action, body in (("verify", {"code": "123456"}), ("setup", {"setup_code": SETUP_CODE}),
                          ("confirm", {"code": "123456"})):
         assert post(new_client(), action, **body).status_code == 401
@@ -410,42 +429,38 @@ def test_origin_and_login_are_required(supabase, mfa):  # noqa: F811
         assert result.status_code == 403
 
 
-# ---------- 방식 전환 ----------
+# ---------- 켜기·끄기 ----------
 
 
-@pytest.mark.parametrize("value", [None, "", "cloudflare"])
-def test_cloudflare_stays_the_default(supabase, cloudflare, monkeypatch, value):  # noqa: F811
-    fake = FakeMfa(supabase)
-    monkeypatch.setattr(supabase, "handle", fake.handle)
-    monkeypatch.setenv("OWNER_TOTP_SETUP_CODE", SETUP_CODE)
-    if value is not None:
-        monkeypatch.setenv("OWNER_ACCESS_METHOD", value)
+@pytest.mark.parametrize("value", [None, "", "false", " FALSE "])
+def test_disabled_keeps_existing_owner_access(supabase, mfa, monkeypatch, value):  # noqa: F811
+    if value is None:
+        monkeypatch.delenv("OWNER_ACCESS_ENABLED")
+    else:
+        monkeypatch.setenv("OWNER_ACCESS_ENABLED", value)
     client = login(EMAILS["owner"])
+    assert 403 not in owner_codes(client) and client.get("/admin/members").status_code == 200
+    assert status(client) == {"required": False, "expires_in": 0, "totp_registered": False}
+    body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    assert client.post("/auth/password", json=body).status_code == 200
+
+
+def test_unknown_switch_value_stays_protected(supabase, mfa, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("OWNER_ACCESS_ENABLED", "ture")
+    assert login(EMAILS["owner"]).get("/admin/members").status_code == 403
+
+
+@pytest.mark.parametrize("value", ["totp", "cloudflare", "other"])
+def test_removed_cloudflare_method_can_not_be_selected(supabase, mfa, monkeypatch, value):  # noqa: F811
+    """배포 환경에 예전 OWNER_ACCESS_METHOD 가 남아 있어도 Google OTP 만 씁니다."""
+    monkeypatch.setenv("OWNER_ACCESS_METHOD", value)
+    client = login(EMAILS["owner"])
+    assert client.get("/admin/members").status_code == 403
+    for action in ("start", "callback"):
+        body = {"return_to": "owner", "code": "x", "state": "y"}
+        assert client.post(f"/auth/owner-access/{action}", json=body).status_code == 404
     register(client)
-    # 전환하기 전에 OTP 를 등록해도 최고관리자 기능은 여전히 Cloudflare 인증으로만 열립니다.
-    assert status(client) == {"required": True, "expires_in": 0, "method": "cloudflare", "totp_registered": True}
-    assert client.get("/admin/members").status_code == 403
-    assert verify_cloudflare(cloudflare, client).status_code == 200
     assert client.get("/admin/members").status_code == 200
-    # 전환하면 Cloudflare 인증은 인정하지 않습니다. OTP 를 확인한 세션만 열립니다.
-    client = login(EMAILS["owner"])
-    assert verify_cloudflare(cloudflare, client).status_code == 200
-    monkeypatch.setenv("OWNER_ACCESS_METHOD", "totp")
-    assert client.get("/admin/members").status_code == 403
-    assert client.post("/auth/owner-access/start", json={"return_to": "owner"}).status_code == 409
-
-
-def test_unknown_method_blocks_owner_only(supabase, mfa, monkeypatch, caplog):  # noqa: F811
-    monkeypatch.setenv("OWNER_ACCESS_METHOD", "otp")
-    client = login(EMAILS["owner"])
-    assert client.get("/admin/members").status_code == 503 and client.get("/admin/stats").status_code == 200
-    assert "OWNER_ACCESS_METHOD" in caplog.text
-
-
-def test_disabled_switch_opens_without_code(supabase, mfa, monkeypatch):  # noqa: F811
-    register(login(EMAILS["owner"]))
-    monkeypatch.setenv("OWNER_ACCESS_ENABLED", "false")
-    assert login(EMAILS["owner"]).get("/admin/members").status_code == 200
 
 
 # ---------- 비밀번호 변경, 다른 역할 ----------
@@ -468,6 +483,16 @@ def test_owner_password_change_after_registration(supabase, mfa, monkeypatch, en
         assert client.get("/admin/members").status_code == 403
 
 
+def test_owner_with_temporary_password_can_verify_and_change(supabase, mfa):  # noqa: F811
+    secret = register(login(EMAILS["owner"]))
+    supabase.profiles[member_id(supabase, "owner")]["must_change_password"] = True
+    client, body = login(EMAILS["owner"]), {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    assert client.post("/auth/password", json=body).status_code == 403
+    assert post(client, "verify", code=otp(secret)).status_code == 200
+    assert client.get("/admin/members").status_code == 403
+    assert client.post("/auth/password", json=body).status_code == 200
+
+
 def test_other_roles_are_unchanged(supabase, mfa):  # noqa: F811
     register(login(EMAILS["owner"]))
     for role, admin_status in (("admin", 200), ("user", 403)):
@@ -475,6 +500,7 @@ def test_other_roles_are_unchanged(supabase, mfa):  # noqa: F811
         assert client.get("/me").json()["role"] == role
         assert client.get("/admin/stats").status_code == admin_status
         assert owner_codes(client) == [403] * len(OWNER_GETS)
+        assert client.get("/auth/owner-access").status_code == 403
         for action, body in (("verify", {"code": "123456"}), ("setup", {"setup_code": SETUP_CODE}),
                              ("confirm", {"code": "123456"})):
             assert post(client, action, **body).status_code == 403

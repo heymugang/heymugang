@@ -33,40 +33,14 @@ class GoogleCallback(BaseModel):
     state: str = Field(min_length=1, max_length=128)
 
 
-# 추가 인증을 마친 뒤 돌아갈 화면: /admin/owner, /admin/saju, /account
-OwnerAccessReturn = Literal["owner", "saju", "account"]
-# 추가 인증 방식: Cloudflare Access 이메일 인증번호 / Google OTP(Supabase TOTP). 환경 변수 OWNER_ACCESS_METHOD 로 고릅니다.
-OwnerAccessMethod = Literal["cloudflare", "totp"]
-
-
 # GET /auth/owner-access 응답 스키마: 필드명이 frontend/lib/owner-access-types.ts 와 같아야 합니다.
 class OwnerAccessStatus(BaseModel):
     # false: 추가 인증 기능이 꺼진 상태
     required: bool
     # 남은 인증 시간(초). 0 이면 다시 인증해야 합니다.
     expires_in: int
-    method: OwnerAccessMethod
     # true: 이 백엔드에서 등록을 마친 Google OTP 가 있음
     totp_registered: bool
-
-
-# POST /auth/owner-access/start 요청·응답 스키마: 브라우저가 이동할 Cloudflare Access 주소
-class OwnerAccessStart(BaseModel):
-    return_to: OwnerAccessReturn
-
-
-class OwnerAccessStartResult(BaseModel):
-    authorization_url: str
-
-
-# POST /auth/owner-access/callback 요청·응답 스키마: Cloudflare 가 /auth/owner-callback 주소에 붙여 준 값
-class OwnerAccessCallback(BaseModel):
-    code: str = Field(min_length=1, max_length=4096)
-    state: str = Field(min_length=1, max_length=128)
-
-
-class OwnerAccessResult(BaseModel):
-    return_path: str
 
 
 # POST /auth/owner-totp/verify(최고관리자 페이지 인증), /auth/owner-totp/confirm(새 OTP 등록 마무리) 요청 스키마

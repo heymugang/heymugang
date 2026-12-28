@@ -9,9 +9,15 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..model.auth_model import MemberIdentity, OwnerTotpCode, OwnerTotpSetup, OwnerTotpSetupResult
+from ..model.auth_model import (
+    MemberIdentity,
+    OwnerAccessStatus,
+    OwnerTotpCode,
+    OwnerTotpSetup,
+    OwnerTotpSetupResult,
+)
 from ..repository.owner_totp_repository import METADATA_KEY, OwnerTotpRepository
-from .auth_service import LOGIN_ACCOUNT_LIMIT, LOGIN_IP_LIMIT, LOGIN_WINDOW_SECONDS, AuthService
+from .auth_service import LOGIN_ACCOUNT_LIMIT, LOGIN_IP_LIMIT, LOGIN_WINDOW_SECONDS, ROLE_OWNER, AuthService
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -23,12 +29,16 @@ OWNER_TOTP_SECONDS = 60 * 60
 CLOCK_SKEW_SECONDS = 60
 # Google Authenticator 에 보이는 서비스 이름
 TOTP_ISSUER = "HeyMugang"
+REQUIRED_MESSAGE = "최고관리자 추가 인증이 필요합니다. 최고관리자 페이지를 새로고침해 인증해 주세요."
 WRONG_CODE_MESSAGE = "인증번호가 맞지 않습니다. 앱에 새로 표시된 6자리 번호를 입력해 주세요."
 
 
 class OwnerTotpService:
-    """Use case: OWNER 전용 Google OTP(Supabase Auth TOTP MFA) 등록·재설정·확인.
+    """Use case: OWNER 전용 2차 인증. Google OTP(Supabase Auth TOTP MFA)의 등록·재설정·확인.
 
+    - 기존 OWNER 로그인을 대신하지 않습니다. OWNER 로 로그인한 요청에만 추가로 요구합니다.
+    - 백엔드가 요청마다 확인하므로 어떤 도메인으로 호출해도 같은 검사를 받습니다.
+    - OWNER_ACCESS_ENABLED 가 꺼져 있으면 아무것도 요구하지 않습니다(기본값).
     - 확인을 마친 세션은 Supabase 가 aal2 토큰으로 바꿔 줍니다. 별도의 인증 쿠키는 두지 않습니다.
     - 비밀번호만 아는 사람이 자기 OTP 를 등록할 수 없도록, 등록에는 서버 설정 코드나 지금 쓰는 OTP 가 필요합니다.
     - Supabase 에 직접 OTP 를 등록해도 이 백엔드가 승인한 OTP(app_metadata)가 아니면 인정하지 않습니다.
@@ -39,6 +49,21 @@ class OwnerTotpService:
         self.repository = repository or OwnerTotpRepository()
 
     # ---------- 요청마다 확인 ----------
+
+    def require(self, member: MemberIdentity, access_token: str | None) -> None:
+        """OWNER 가 아니거나 기능이 꺼져 있으면 통과. 켜져 있으면 유효한 추가 인증이 있어야 합니다."""
+        if member.role != ROLE_OWNER or not self.repository.enabled():
+            return
+        if not self.remaining_seconds(member, access_token or ""):
+            raise HTTPException(403, REQUIRED_MESSAGE)
+
+    def status(self, member: MemberIdentity, access_token: str) -> OwnerAccessStatus:
+        required = self.repository.enabled()
+        return OwnerAccessStatus(
+            required=required,
+            expires_in=self.remaining_seconds(member, access_token) if required else 0,
+            totp_registered=bool(member.totp_factor_id),
+        )
 
     def remaining_seconds(self, member: MemberIdentity, access_token: str) -> int:
         """남은 인증 시간. access_token 은 authenticate 가 이번 요청에서 Supabase 로 검증한 토큰입니다."""

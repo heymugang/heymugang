@@ -144,7 +144,7 @@ export function PasswordChangeForm({ forced = false, embedded = false }: Passwor
   );
 
   // OWNER 는 추가 인증을 마쳐야 비밀번호를 바꿀 수 있습니다(기능이 꺼져 있으면 바로 열립니다).
-  const content = isOwner ? <OwnerAccessGate returnTo="account">{card}</OwnerAccessGate> : card;
+  const content = isOwner ? <OwnerAccessGate>{card}</OwnerAccessGate> : card;
 
   if (embedded) return content;
   return <main className="flex flex-1 items-center justify-center bg-muted p-6">{content}</main>;
