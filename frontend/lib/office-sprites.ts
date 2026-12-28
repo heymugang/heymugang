@@ -59,93 +59,125 @@ function human(layer: string[], colors: SpritePalette): Sprite {
   return { rows: overlay(HUMAN_BASE, layer), palette: { ...BASE_COLORS, ...colors } };
 }
 
-const MANAGER = human(
-  [
-    "...........hh...",
-    "....hhhhhhhhhh..",
-    "...hhhhhhhhhhh..",
-    "..hhahhhhhhhhh..",
-    "..hhhhhhhhhhhh..",
-    "..hhsssssshhhh..",
-    ".hh..........hh.",
-    ".hh..........hh.",
-    ".hh..........hh.",
-    ".hH..........Hh.",
-    ".hH..........Hh.",
-  ],
-  { h: "#a67ce0", H: "#7d55b8", a: "#ffd166", c: "#c9b6f2", C: "#9f86d6" },
-);
-
-const BACKEND = human(
+// 단발머리와 베이지 재킷
+const ARCHITECT = human(
   [
     "................",
-    "....hh.hhh.h....",
+    "....hhhhhhhh....",
     "...hhhhhhhhhh...",
     "..hhhhhhhhhhhh..",
-    "..hhhhhhhhhhhh..",
-    "..hhHsshhssHhh..",
-    "..h..........h..",
-    "..h..........h..",
+    ".hhhhhshhhhhhhh.",
+    ".hhhsshssshhhhh.",
+    ".hh..........hh.",
+    ".hh..........hh.",
+    ".hh..........hh.",
+    ".hH..........Hh.",
+    "..H..........H..",
   ],
-  { h: "#6b4226", H: "#4a2c19", c: "#3f6fb5", C: "#2f5590" },
+  { h: "#5a4038", H: "#432e29", c: "#a8937f", C: "#87735f" },
 );
 
-const FRONTEND = human(
-  [
-    "................",
-    "....aaaaaaaa....",
-    "...aaaaaaaaaa...",
-    "...aAAAAAAAAa...",
-    ".aaaaaaaaaaaaaa.",
-    "..hhhhshhshhhh..",
-    "..h..........h..",
-    "..h..........h..",
-    "..h..........h..",
-  ],
-  { h: "#f4cf6b", a: "#e9d2a6", A: "#b9875a", c: "#f1ece0", C: "#cfc6b2" },
-);
-
-const DATA_ANALYST = human(
+// 보라 머리와 보라 헤드셋
+const GAMER = human(
   [
     "....aaaaaaaa....",
-    "...a.hhhhhh.a...",
+    "...ahhhhhhhha...",
     "..ahhhhhhhhhha..",
-    ".ahhhhhhhhhhhha.",
-    ".ahhhhhhhhhhhha.",
-    ".ahhhsshhsshhha.",
-    ".aah........haa.",
-    ".aah........haa.",
-    ".aa..........aa.",
+    "..hhhhhhhhhhhh..",
+    "..hhhhhhhhhhhh..",
+    ".AhhhshhhshhhhA.",
+    "AAh..........hAA",
+    "AAh..........hAA",
+    "AA............AA",
+    ".A............A.",
   ],
-  { h: "#f08bb4", a: "#5b3f8c", c: "#ffffff", C: "#e6dcf5" },
+  { h: "#8a5fa8", a: "#c9b6f2", A: "#8b5cf6", c: "#6d5590", C: "#54406f" },
 );
 
-const DESIGNER = human(
+// 회색 머리와 흰 셔츠
+const DBA = human(
   [
     "................",
-    ".....hhhhhh.....",
+    "....hhhhhhhh....",
     "...hhhhhhhhhh...",
-    "..hhhhhhhhhhhh..",
-    "..hhhhhhhhhhhh..",
-    "..hhggghhggghh..",
-    "..h.g.g..g.g.h..",
-    "..h.g.gggg.g.h..",
+    "..hhhHhhhhhhhh..",
+    "..hhHhhhhhhhhh..",
+    "..hhsssssshhhh..",
+    "..h..........h..",
+    "..H..........H..",
   ],
-  { h: "#3b2a2a", g: "#c9a15a", c: "#c2552f", C: "#9a3f20" },
+  { h: "#a39c9c", H: "#7f7878", c: "#f1ece8", C: "#cfc6c6" },
 );
 
-const QA = human(
+// 올림머리와 분홍 셔츠
+const DEVELOPER = human(
   [
-    ".......aa.......",
-    "....aaaaaaaa....",
-    "...aaaaaaaaaa...",
-    "..aaaaaaaaaaaa..",
-    "..AAAAAAAAAAAA..",
-    "..hhhsshhsshhh..",
+    "..........hhh...",
+    "....hhhhhhhHhh..",
+    "...hhhhhhhhhh...",
+    "..hhhhhhhhhhhh..",
+    "..hhhhshhhhhhh..",
+    "..hhsssssshhhh..",
     "..h..........h..",
     "..h..........h..",
+    ".hh..........hh.",
+    ".hH..........Hh.",
+    ".HH..........HH.",
   ],
-  { h: "#7a4b2a", a: "#7fa05a", A: "#5c7a3f", c: "#d9a441", C: "#b5832b" },
+  { h: "#8a3f2c", H: "#662b1e", c: "#d9727c", C: "#b5555f" },
+);
+
+// 검은 머리와 흰 헤드셋
+const OPERATOR = human(
+  [
+    "....aaaaaaaa....",
+    "...ahhhhhhhha...",
+    "..ahhhhhhhhhha..",
+    "..hhhhhhhhhhhh..",
+    "..hhhhhshhhhhh..",
+    ".Ahhhsssssshhha.",
+    "AAh..........hAA",
+    "AAh..........hAA",
+    "AA............AA",
+    ".............hh.",
+    ".............hh.",
+  ],
+  { h: "#46343f", a: "#dcd8e6", A: "#f4f1f8", c: "#7d5b86", C: "#604468" },
+);
+
+// 금발 곱슬머리와 안경
+const PUBLISHER = human(
+  [
+    "................",
+    "....hhhhhhhh....",
+    "...hhhhhhhhhh...",
+    "..hhhhhhhhhhhh..",
+    ".hhhhhhshhhhhhh.",
+    ".hhgggsssggghhh.",
+    ".hhg.gggg.g..hh.",
+    ".hhg.g..g.g..hh.",
+    "hhhggg..ggg..hhh",
+    "hHh..........hHh",
+    ".hhh........hhh.",
+    ".hHh........hHh.",
+  ],
+  { h: "#f0b445", H: "#cf8f2a", g: "#3b2a2a", c: "#8d4f6d", C: "#6d3a53" },
+);
+
+// 남색 머리와 안경, 하늘색 셔츠
+const DEVOPS = human(
+  [
+    "................",
+    "...hhhhhhhhh....",
+    "..hhhhhhhhhhh...",
+    "..hhhhhhhhhhhh..",
+    "..hhhhhhhhhhhh..",
+    "..hgggsssggghh..",
+    "..hg.gggg.g..h..",
+    "...g.g..g.g.....",
+    "...ggg..ggg.....",
+  ],
+  { h: "#3a3a63", g: "#241c33", c: "#a9c3ea", C: "#86a3cf" },
 );
 
 // CEO 만수: 하얀 털, 쫑긋한 두 귀, 검은 눈·코, 보라색 목걸이(금색 이름표)
@@ -218,12 +250,13 @@ const MANSU_DORYEONG: Sprite = {
 };
 
 export const AGENT_SPRITES: Record<AgentId, Sprite> = {
-  manager: MANAGER,
-  backend: BACKEND,
-  frontend: FRONTEND,
-  data_analyst: DATA_ANALYST,
-  designer: DESIGNER,
-  qa: QA,
+  architect: ARCHITECT,
+  gamer: GAMER,
+  dba: DBA,
+  developer: DEVELOPER,
+  operator: OPERATOR,
+  publisher: PUBLISHER,
+  devops: DEVOPS,
   saju: MANSU_DORYEONG,
   ceo_mansu: CEO_MANSU,
 };
