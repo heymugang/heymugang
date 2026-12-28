@@ -2,7 +2,8 @@ from fastapi import Cookie, Depends, HTTPException, Request
 
 from ..auth.model.auth_model import MemberIdentity
 from ..auth.service.auth_service import GUEST_COOKIE, ROLE_OWNER, STAFF_ROLES, AuthService
-from ..config.facade_config import FRONTEND_ORIGINS, PUBLIC_BACKEND_URL, SWAGGER_GET_PATHS
+from ..auth.service.owner_access_service import OWNER_ACCESS_COOKIE, OwnerAccessService
+from ..config.facade_config import ACCESS_COOKIE, FRONTEND_ORIGINS, PUBLIC_BACKEND_URL, SWAGGER_GET_PATHS
 
 # Facade 보안 의존성: 모든 요청의 입구에서 Origin·로그인·관리자·게스트를 검사합니다.
 # Hub 는 이 함수를 직접 import 하지 않고, Facade(FacadeGateway)가 접근 등급별로 넘겨줍니다.
@@ -34,8 +35,30 @@ def require_changed_password(member: MemberIdentity) -> None:
 
 
 async def authenticated_member(naebiseo_access: str | None = Cookie(default=None)) -> MemberIdentity:
-    """비밀번호 변경 API 전용: 임시 비밀번호 상태의 회원도 통과합니다. 그 밖의 회원 API 는 current_user 를 씁니다."""
+    """비밀번호 변경·추가 인증 API 전용: 임시 비밀번호 상태의 회원도 통과합니다. 그 밖의 회원 API 는 current_user 를 씁니다."""
     return await AuthService().authenticate(naebiseo_access)
+
+
+def require_owner_access(request: Request, member: MemberIdentity) -> None:
+    """OWNER 의 Cloudflare 추가 인증. 기능이 꺼져 있거나 OWNER 가 아니면 아무것도 요구하지 않습니다."""
+    OwnerAccessService().require(
+        member, request.cookies.get(ACCESS_COOKIE), request.cookies.get(OWNER_ACCESS_COOKIE)
+    )
+
+
+async def password_change_member(
+    request: Request, member: MemberIdentity = Depends(authenticated_member)
+) -> MemberIdentity:
+    """비밀번호 변경: 회원 본인. OWNER 는 추가 인증도 마쳐야 합니다."""
+    require_owner_access(request, member)
+    return member
+
+
+async def owner_login(member: MemberIdentity = Depends(authenticated_member)) -> MemberIdentity:
+    """추가 인증 API 전용: OWNER 로 로그인했는지만 봅니다. 비밀번호 변경에도 추가 인증이 필요해 임시 비밀번호 상태도 통과합니다."""
+    if member.role != ROLE_OWNER:
+        raise HTTPException(403, "최고관리자 권한이 필요합니다.")
+    return member
 
 
 async def current_user(request: Request, member: MemberIdentity = Depends(authenticated_member)) -> MemberIdentity:
@@ -59,6 +82,7 @@ async def require_owner(request: Request, member: MemberIdentity = Depends(curre
     """최고관리자 등급: 회원 관리, 접속 및 활동 이력, 우편함, 사주 요청 관리."""
     if member.role != ROLE_OWNER:
         raise HTTPException(403, "최고관리자 권한이 필요합니다.")
+    require_owner_access(request, member)
     request.state.admin_email = member.email
     return member
 

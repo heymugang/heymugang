@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { LoginPanel } from "@/components/login-panel";
+import { OwnerAccessGate } from "@/components/owner-access-gate";
 import { SajuAdminDashboard } from "@/components/saju-admin-dashboard";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth-store";
@@ -31,5 +32,9 @@ export default function SajuAdminPage() {
     );
   }
 
-  return <SajuAdminDashboard />;
+  return (
+    <OwnerAccessGate returnTo="saju">
+      <SajuAdminDashboard />
+    </OwnerAccessGate>
+  );
 }
