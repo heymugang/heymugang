@@ -47,7 +47,10 @@ class DataDownloadService:
                 return [items] if isinstance(items, dict) else items
             except Exception as e:
                 if attempt == max_retries:
-                    raise RuntimeError(f"[{year}-{month:02d}] {max_retries}회 재시도 실패") from e
+                    # 예외 원문의 요청 URL 에 인증키가 있으므로 종류만 남깁니다.
+                    raise RuntimeError(
+                        f"[{year}-{month:02d}] {max_retries}회 재시도 실패 ({type(e).__name__})"
+                    ) from None
                 wait = attempt * 2
                 print(f"[{year}-{month:02d}] 일시적 지연, {wait}초 후 재시도 ({attempt}/{max_retries})...")
                 time.sleep(wait)
