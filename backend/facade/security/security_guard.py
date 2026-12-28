@@ -2,7 +2,7 @@ from fastapi import Cookie, Depends, HTTPException, Request
 
 from ..auth.model.auth_model import MemberIdentity
 from ..auth.service.auth_service import GUEST_COOKIE, ROLE_OWNER, STAFF_ROLES, AuthService
-from ..auth.service.owner_access_service import OWNER_ACCESS_COOKIE, OwnerAccessService
+from ..auth.service.owner_totp_service import OwnerTotpService
 from ..config.facade_config import ACCESS_COOKIE, FRONTEND_ORIGINS, PUBLIC_BACKEND_URL, SWAGGER_GET_PATHS
 
 # Facade 보안 의존성: 모든 요청의 입구에서 Origin·로그인·관리자·게스트를 검사합니다.
@@ -40,10 +40,8 @@ async def authenticated_member(naebiseo_access: str | None = Cookie(default=None
 
 
 def require_owner_access(request: Request, member: MemberIdentity) -> None:
-    """OWNER 의 Cloudflare 추가 인증. 기능이 꺼져 있거나 OWNER 가 아니면 아무것도 요구하지 않습니다."""
-    OwnerAccessService().require(
-        member, request.cookies.get(ACCESS_COOKIE), request.cookies.get(OWNER_ACCESS_COOKIE)
-    )
+    """OWNER 의 추가 인증(Google OTP). 기능이 꺼져 있거나 OWNER 가 아니면 아무것도 요구하지 않습니다."""
+    OwnerTotpService().require(member, request.cookies.get(ACCESS_COOKIE))
 
 
 async def password_change_member(

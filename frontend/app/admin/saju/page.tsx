@@ -33,7 +33,7 @@ export default function SajuAdminPage() {
   }
 
   return (
-    <OwnerAccessGate returnTo="saju">
+    <OwnerAccessGate>
       <SajuAdminDashboard />
     </OwnerAccessGate>
   );

@@ -28,7 +28,7 @@ export default function OwnerAdminPage() {
   }
 
   return (
-    <OwnerAccessGate returnTo="owner">
+    <OwnerAccessGate>
       <OwnerDashboard user={user} />
     </OwnerAccessGate>
   );
