@@ -3,12 +3,13 @@
 export type AgentStatus = "working" | "idle" | "error" | "done";
 
 export type AgentId =
-  | "manager"
-  | "backend"
-  | "frontend"
-  | "data_analyst"
-  | "designer"
-  | "qa"
+  | "architect"
+  | "gamer"
+  | "dba"
+  | "developer"
+  | "operator"
+  | "publisher"
+  | "devops"
   | "saju"
   | "ceo_mansu";
 

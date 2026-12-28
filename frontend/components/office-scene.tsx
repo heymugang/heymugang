@@ -290,10 +290,10 @@ export function OfficeScene({ onSajuClick }: OfficeSceneProps) {
       ))}
 
       {/* 책상과 에이전트 */}
-      <Desk x={40} agent="manager" screen={C.screenAlt} />
-      <Desk x={84} agent="backend" screen={C.screen} />
-      <Desk x={166} agent="frontend" screen={C.screen} />
-      <Desk x={210} agent="data_analyst" screen={C.screenAlt} />
+      <Desk x={40} agent="architect" screen={C.screenAlt} />
+      <Desk x={84} agent="dba" screen={C.screen} />
+      <Desk x={166} agent="developer" screen={C.screen} />
+      <Desk x={210} agent="operator" screen={C.screenAlt} />
 
       {/* 천체망원경과 랜턴 */}
       <g>
@@ -318,7 +318,7 @@ export function OfficeScene({ onSajuClick }: OfficeSceneProps) {
       <Glow cx={300} cy={74} r={16} />
       <Rect x={256} y={80} w={50} h={12} fill={C.sofaDark} />
       <g transform="translate(264 74)">
-        <SpritePixels agent="designer" />
+        <SpritePixels agent="publisher" />
       </g>
       <Rect x={258} y={88} w={46} h={8} fill={C.sofa} />
       <Rect x={252} y={82} w={6} h={16} fill={C.sofaDark} />
@@ -336,7 +336,7 @@ export function OfficeScene({ onSajuClick }: OfficeSceneProps) {
       <Rect x={301} y={71} w={2} h={9} fill={C.woodDark} />
 
       {/* QA 책상 */}
-      <Desk x={312} agent="qa" screen={C.screen} />
+      <Desk x={312} agent="devops" screen={C.screen} />
 
       {/* 만수 */}
       <g transform="translate(96 100)">

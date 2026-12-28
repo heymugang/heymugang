@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import { OFFICE_AGENTS } from "@/lib/office-agents";
 import type { AgentId, OfficeAgent } from "@/lib/office-types";
+import ownerOffice from "@/public/images/owner-office.png";
 
 // OWNER 화면 오피스 그림(원본 1671×941). 그림은 자르지 않고, 클릭 영역은 원본에서 잰 px 를 %로 바꿔 올립니다.
 // 감싸는 상자의 비율이 그림과 같아야 영역이 그림에 맞습니다: aspect-[1671/941]
@@ -11,17 +12,18 @@ const IMAGE_HEIGHT = 941;
 /** 원본 그림에서 잰 클릭 영역(px) */
 type Area = { left: number; top: number; width: number; height: number };
 
-const CEO_ROOM: Area = { left: 70, top: 200, width: 320, height: 365 };
+const CEO_DESK: Area = { left: 668, top: 658, width: 332, height: 156 };
 const SAJU_ROOM: Area = { left: 1268, top: 198, width: 335, height: 370 };
 
 // 아래 줄(VACANT 3자리, top 약 500px)은 클릭 영역을 두지 않습니다.
-const AGENT_DESKS: { id: AgentId; area: Area }[] = [
-  { id: "manager", area: { left: 515, top: 207, width: 185, height: 140 } },
-  { id: "backend", area: { left: 738, top: 207, width: 185, height: 140 } },
-  { id: "frontend", area: { left: 958, top: 207, width: 185, height: 140 } },
-  { id: "data_analyst", area: { left: 515, top: 352, width: 185, height: 138 } },
-  { id: "designer", area: { left: 738, top: 352, width: 185, height: 138 } },
-  { id: "qa", area: { left: 958, top: 352, width: 185, height: 138 } },
+const AGENT_AREAS: { id: AgentId; area: Area }[] = [
+  { id: "architect", area: { left: 70, top: 200, width: 320, height: 365 } },
+  { id: "gamer", area: { left: 515, top: 207, width: 185, height: 144 } },
+  { id: "dba", area: { left: 738, top: 207, width: 185, height: 144 } },
+  { id: "developer", area: { left: 958, top: 207, width: 185, height: 144 } },
+  { id: "operator", area: { left: 515, top: 354, width: 185, height: 138 } },
+  { id: "publisher", area: { left: 738, top: 354, width: 185, height: 138 } },
+  { id: "devops", area: { left: 958, top: 354, width: 185, height: 138 } },
 ];
 
 function areaStyle(area: Area): CSSProperties {
@@ -47,10 +49,8 @@ export function OwnerOfficeScene({ unreadCount, onMailboxClick, onSajuClick, onA
   return (
     <div className="relative h-full w-full">
       <Image
-        src="/images/owner-office.png"
-        alt="보라색 픽셀 아트 사무실. 왼쪽은 CEO 만수의 방, 가운데는 에이전트 책상 9자리, 오른쪽은 만수도령의 사주방입니다."
-        width={IMAGE_WIDTH}
-        height={IMAGE_HEIGHT}
+        src={ownerOffice}
+        alt="보라색 픽셀 아트 사무실. 왼쪽은 Architect 사무실, 가운데는 에이전트 책상 6자리와 공석 3자리, 오른쪽은 만수도령의 사주방, 아래 입구는 CEO 만수의 안내 데스크입니다."
         sizes="(min-width: 1152px) 1152px, 100vw"
         priority
         className="block h-full w-full"
@@ -59,7 +59,7 @@ export function OwnerOfficeScene({ unreadCount, onMailboxClick, onSajuClick, onA
       <button
         type="button"
         onClick={onMailboxClick}
-        style={areaStyle(CEO_ROOM)}
+        style={areaStyle(CEO_DESK)}
         aria-label={
           unreadCount > 0 ? `CEO Mansu 우편함 열기, 읽지 않은 메일 ${unreadCount}통` : "CEO Mansu 우편함 열기"
         }
@@ -83,7 +83,7 @@ export function OwnerOfficeScene({ unreadCount, onMailboxClick, onSajuClick, onA
         className={HOTSPOT_CLASS}
       />
 
-      {AGENT_DESKS.map(({ id, area }) => {
+      {AGENT_AREAS.map(({ id, area }) => {
         const agent = OFFICE_AGENTS.find((item) => item.id === id);
         if (!agent) return null;
         return (
