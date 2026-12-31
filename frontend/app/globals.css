@@ -97,6 +97,35 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* 홈 개편 화면 전용 색(app-shell.tsx 의 MUGANG_THEME_PATHS) */
+.theme-mugang {
+  --background: #f8f1fd;
+  --foreground: #3a2350;
+  --card: #fffaff;
+  --card-foreground: #3a2350;
+  --muted: #eadcf5;
+  --muted-foreground: #6f5784;
+  --accent: #eadcf5;
+  --accent-foreground: #3a2350;
+  --border: #d9c3e8;
+  --input: #cdb2df;
+  --ring: #a970cf;
+}
+
+.dark .theme-mugang {
+  --background: #2a1a37;
+  --foreground: #fff3ea;
+  --card: #3a2549;
+  --card-foreground: #fff3ea;
+  --muted: #4b325b;
+  --muted-foreground: #cdb6d8;
+  --accent: #4b325b;
+  --accent-foreground: #fff3ea;
+  --border: #5f4470;
+  --input: #7d5a94;
+  --ring: #f3b4e4;
+}
+
 .dark {
   color-scheme: dark;
   --background: oklch(0.145 0 0);

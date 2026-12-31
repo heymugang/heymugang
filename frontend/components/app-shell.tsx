@@ -10,6 +10,9 @@ import { api } from "@/lib/api";
 import { OWNER_OTP_PATH } from "@/lib/home-path";
 import { useAuthStore } from "@/store/auth-store";
 
+// 홈 개편 화면. 상단 메뉴까지 보라색 테마(globals.css 의 .theme-mugang)를 적용하고, 나머지 화면은 기존 색을 유지합니다.
+const MUGANG_THEME_PATHS = ["/", "/self-discovery", "/data"];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
@@ -38,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div
       className={`flex flex-col bg-background text-foreground ${
         pathname === "/chat" && user ? "h-dvh" : "min-h-svh"
-      }`}
+      } ${MUGANG_THEME_PATHS.includes(pathname) ? "theme-mugang" : ""}`}
     >
       <Navbar />
       <div className="flex min-h-0 flex-1 flex-col">

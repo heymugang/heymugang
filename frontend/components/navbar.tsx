@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,6 +25,14 @@ import { homePath } from "@/lib/home-path";
 import { logout } from "@/lib/logout";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
+import logo from "@/public/images/home/logo.webp";
+
+// PC 상단 텍스트 메뉴. 좁은 화면에서는 홈의 주제별 카드와 앱 런처로 이동합니다.
+const NAV_LINKS = [
+  { href: "/", label: "홈" },
+  { href: "/self-discovery", label: "서비스" },
+  { href: "/data", label: "프로젝트" },
+] as const;
 
 const DEV_TOOLS = [
   {
@@ -348,107 +357,137 @@ export function Navbar() {
     );
   }
 
-  return (
-    <header className="sticky top-0 z-50 flex items-center justify-between gap-3 bg-background/95 px-6 py-4 backdrop-blur-xs">
-      <div ref={menuRef} className="relative">
-        <button
-          type="button"
-          aria-label="메뉴"
-          aria-expanded={menuOpen}
-          aria-controls="hamburger-menu-panel"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className={`flex size-10 items-center justify-center rounded-full transition-colors ${
-            menuOpen ? "bg-muted" : "bg-background/80 hover:bg-muted"
-          }`}
-        >
-          <Menu className="size-5 text-foreground" strokeWidth={1.75} aria-hidden="true" />
-        </button>
+  function navLink(href: string, label: string) {
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-current={pathname === href ? "page" : undefined}
+        className="relative hidden rounded-md px-3 py-1.5 text-sm font-semibold outline-none after:absolute after:inset-x-2 after:-bottom-0.5 after:h-1 after:rounded-full hover:after:bg-[#e79ad6]/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:after:bg-[#e79ad6] md:block"
+      >
+        {label}
+      </Link>
+    );
+  }
 
-        {menuOpen && (
-          <div
-            id="hamburger-menu-panel"
-            role="region"
-            aria-label="사이드 메뉴"
-            className="absolute top-full left-0 mt-3 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-border bg-card shadow-xl"
+  return (
+    <header className="sticky top-0 z-50 flex items-center justify-between gap-3 bg-background/95 px-4 py-4 backdrop-blur-xs sm:px-6">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            aria-label="메뉴"
+            aria-expanded={menuOpen}
+            aria-controls="hamburger-menu-panel"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className={`flex size-10 items-center justify-center rounded-full transition-colors ${
+              menuOpen ? "bg-muted" : "bg-background/80 hover:bg-muted"
+            }`}
           >
+            <Menu className="size-5 text-foreground" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+
+          {menuOpen && (
             <div
-              aria-hidden="true"
-              className="absolute -top-2 left-3.5 size-3.5 rotate-45 border-t border-l border-border bg-card"
-            />
-            <div className="flex min-h-80 max-h-[70vh] flex-col">
-              <div className="flex-1 overflow-y-auto p-4">
-                <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">
-                  개발 도구
-                </p>
-                <nav aria-label="개발 도구" className="flex flex-col gap-0.5">
-                  {DEV_TOOLS.map((tool) => (
-                    <a
-                      key={tool.name}
-                      href={tool.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-                    >
-                      {tool.icon}
-                      <span>{tool.name}</span>
-                    </a>
-                  ))}
-                </nav>
-              </div>
-              <div className="mt-auto shrink-0 px-5 pb-4">
-                <Separator className="mb-4" />
-                <nav
-                  aria-label="SNS 링크"
-                  className="flex flex-col items-center gap-3"
-                >
-                  {SNS_LINKS.map((item) => (
-                    <a
-                      key={item.name}
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={item.name}
-                      aria-label={item.name}
+              id="hamburger-menu-panel"
+              role="region"
+              aria-label="사이드 메뉴"
+              className="absolute top-full left-0 mt-3 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-border bg-card shadow-xl"
+            >
+              <div
+                aria-hidden="true"
+                className="absolute -top-2 left-3.5 size-3.5 rotate-45 border-t border-l border-border bg-card"
+              />
+              <div className="flex min-h-80 max-h-[70vh] flex-col">
+                <div className="flex-1 overflow-y-auto p-4">
+                  <p className="mb-2 px-2.5 text-xs font-medium text-muted-foreground">
+                    개발 도구
+                  </p>
+                  <nav aria-label="개발 도구" className="flex flex-col gap-0.5">
+                    {DEV_TOOLS.map((tool) => (
+                      <a
+                        key={tool.name}
+                        href={tool.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        {tool.icon}
+                        <span>{tool.name}</span>
+                      </a>
+                    ))}
+                  </nav>
+                </div>
+                <div className="mt-auto shrink-0 px-5 pb-4">
+                  <Separator className="mb-4" />
+                  <nav
+                    aria-label="SNS 링크"
+                    className="flex flex-col items-center gap-3"
+                  >
+                    {SNS_LINKS.map((item) => (
+                      <a
+                        key={item.name}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={item.name}
+                        aria-label={item.name}
+                        className="group relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        {item.icon}
+                        <span
+                          role="tooltip"
+                          className="pointer-events-none absolute left-full ml-2 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                        >
+                          {item.name}
+                        </span>
+                      </a>
+                    ))}
+                    <button
+                      type="button"
+                      title="이메일 문의"
+                      aria-label="이메일 문의"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setContactOpen(true);
+                      }}
                       className="group relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
-                      {item.icon}
+                      <Mail className="size-5" strokeWidth={1.8} aria-hidden="true" />
                       <span
                         role="tooltip"
                         className="pointer-events-none absolute left-full ml-2 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
                       >
-                        {item.name}
+                        이메일 문의
                       </span>
-                    </a>
-                  ))}
-                  <button
-                    type="button"
-                    title="이메일 문의"
-                    aria-label="이메일 문의"
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setContactOpen(true);
-                    }}
-                    className="group relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <Mail className="size-5" strokeWidth={1.8} aria-hidden="true" />
-                    <span
-                      role="tooltip"
-                      className="pointer-events-none absolute left-full ml-2 rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                    >
-                      이메일 문의
-                    </span>
-                  </button>
-                </nav>
+                    </button>
+                  </nav>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+        <Link
+          href="/"
+          aria-label="heymugang 홈"
+          className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Image
+            src={logo}
+            alt=""
+            sizes="136px"
+            loading="eager"
+            className="h-auto w-24 drop-shadow-[0_0_1.5px_#5b2f86] sm:w-34 dark:drop-shadow-none"
+          />
+        </Link>
       </div>
 
-      <nav aria-label="주 메뉴" className="flex flex-wrap items-center justify-end gap-3">
+      <nav aria-label="주 메뉴" className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        {NAV_LINKS.map((item) => navLink(item.href, item.label))}
+        {user === null && navLink("/login", "로그인")}
         {pathname !== "/" && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="md:hidden">
             <Link href="/">홈</Link>
           </Button>
         )}
