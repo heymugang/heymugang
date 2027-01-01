@@ -26,7 +26,15 @@ export function todayIso(now = new Date()) {
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 }
 
-export function validateBirthDate(parts: BirthDateParts, today = todayIso()): BirthDateValidation {
+/** 입력 달력. 음력은 한 달이 최대 30일이며, 해당 음력 달의 실제 일수·윤달 여부는 백엔드가 확인합니다. */
+export type BirthCalendar = "solar" | "lunar";
+export const LUNAR_MAX_DAY = 30;
+
+export function validateBirthDate(
+  parts: BirthDateParts,
+  today = todayIso(),
+  calendar: BirthCalendar = "solar",
+): BirthDateValidation {
   if (parts.month.length === 2) {
     const month = Number(parts.month);
     if (month < 1 || month > 12) {
@@ -51,9 +59,15 @@ export function validateBirthDate(parts: BirthDateParts, today = todayIso()): Bi
   if (year < MIN_BIRTH_YEAR) {
     return { kind: "invalid", field: "year", message: `${MIN_BIRTH_YEAR}년 이후 날짜를 입력해 주세요.` };
   }
-  const lastDay = daysInMonth(year, month);
-  if (day > lastDay) {
-    return { kind: "invalid", field: "day", message: `${year}년 ${month}월은 ${lastDay}일까지 있어요.` };
+  if (calendar === "lunar") {
+    if (day > LUNAR_MAX_DAY) {
+      return { kind: "invalid", field: "day", message: `음력 날짜는 ${LUNAR_MAX_DAY}일까지 있어요.` };
+    }
+  } else {
+    const lastDay = daysInMonth(year, month);
+    if (day > lastDay) {
+      return { kind: "invalid", field: "day", message: `${year}년 ${month}월은 ${lastDay}일까지 있어요.` };
+    }
   }
 
   const iso = `${parts.year}-${parts.month}-${parts.day}`;

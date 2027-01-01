@@ -49,7 +49,13 @@ class SpokeRegistry:
     def entries(self) -> tuple[SpokeEntry, ...]:
         return (
             SpokeEntry("titanic", titanic_router, "public", {("POST", "/titanic/predict"): "titanic"}),
-            SpokeEntry("saju", saju_router, "public", {("GET", "/saju/lunar-calendar"): "saju"}),
+            # 사주 이용 횟수만 '서비스 이용'으로 기록합니다(출생 정보·사주 결과는 기록하지 않음).
+            SpokeEntry(
+                "saju",
+                saju_router,
+                "public",
+                {("GET", "/saju/lunar-calendar"): "saju", ("POST", "/saju/chart"): "saju"},
+            ),
             SpokeEntry("cctv", cctv_router, "public", {("POST", "/cctv"): "cctv", ("POST", "/cctv/simulation"): "cctv"}),
             # 이메일 문의는 비로그인 방문자도 쓰므로 Origin 검사만 하고, 반복 발송은 Service 에서 막습니다.
             SpokeEntry("contact", contact_router, "public"),
