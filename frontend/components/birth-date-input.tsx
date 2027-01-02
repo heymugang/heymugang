@@ -12,6 +12,7 @@ import {
   partsFromIso,
   todayIso,
   validateBirthDate,
+  type BirthCalendar,
   type BirthDateParts,
   type BirthDateSegment,
 } from "@/lib/birth-date";
@@ -23,6 +24,8 @@ type BirthDateInputProps = {
   name: string;
   labelId: string;
   className?: string;
+  /** 음력이면 날짜 범위를 음력 기준(최대 30일)으로 검사합니다. 기본값은 양력입니다. */
+  calendar?: BirthCalendar;
 };
 
 const SEGMENT_META: Record<
@@ -35,14 +38,14 @@ const SEGMENT_META: Record<
 };
 
 /** 연·월·일 분할 생년월일 입력. 칸이 차면 다음 칸으로 넘어가고, 달력 버튼으로 기본 날짜 선택기도 열 수 있습니다. */
-export function BirthDateInput({ id, name, labelId, className }: BirthDateInputProps) {
+export function BirthDateInput({ id, name, labelId, className, calendar = "solar" }: BirthDateInputProps) {
   const [parts, setParts] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
   const [touched, setTouched] = useState(false);
   const segmentRefs = useRef<Record<BirthDateSegment, HTMLInputElement | null>>({ year: null, month: null, day: null });
   const pickerRef = useRef<HTMLInputElement>(null);
   const errorId = `${id}-error`;
 
-  const validation = validateBirthDate(parts);
+  const validation = validateBirthDate(parts, todayIso(), calendar);
   const iso = validation.kind === "ok" ? validation.iso : "";
   const errorField = validation.kind === "ok" ? null : validation.field;
   const errorMessage = validation.kind === "ok" ? "" : validation.message;
@@ -192,14 +195,17 @@ export function BirthDateInput({ id, name, labelId, className }: BirthDateInputP
             </span>
           );
         })}
-        <button
-          type="button"
-          onClick={openPicker}
-          aria-label="달력에서 생년월일 선택"
-          className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-violet-500 transition-colors outline-none hover:bg-violet-500/10 focus-visible:ring-2 focus-visible:ring-violet-400/50 dark:text-violet-300"
-        >
-          <CalendarDays className="size-4" aria-hidden="true" />
-        </button>
+        {/* 달력 선택기는 양력 날짜만 고를 수 있어 음력 입력에서는 숨깁니다. */}
+        {calendar === "solar" && (
+          <button
+            type="button"
+            onClick={openPicker}
+            aria-label="달력에서 생년월일 선택"
+            className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-violet-500 transition-colors outline-none hover:bg-violet-500/10 focus-visible:ring-2 focus-visible:ring-violet-400/50 dark:text-violet-300"
+          >
+            <CalendarDays className="size-4" aria-hidden="true" />
+          </button>
+        )}
         {/* 달력 선택용 기본 날짜 입력(화면에는 보이지 않음). 제출 값은 아래 hidden 입력이 담당합니다. */}
         <input
           ref={pickerRef}
